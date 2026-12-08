@@ -1,6 +1,7 @@
 <?php /** Карточка проекта дома: страница «Дома» и «Другие проекты» на странице дома. Переменные: $h (Repo::houses), $warm (₽/м² тёплый контур) */
 $price = (int) $warm * $h['n']; ?>
   <article class="dm-card" data-l="<?= pn_e($h['line']) ?>" data-fl="<?= $h['fl'] ?>">
+    <button type="button" class="ib fav dm-fav pa-only" data-hfav="<?= pn_e($h['slug']) ?>" aria-pressed="false" aria-label="<?= pn_e($h['line'] . ' ' . $h['n']) ?> — в избранное"><svg class="ico"><use href="#heart"/></svg></button>
     <a class="dm-ph" href="doma/<?= pn_e($h['slug']) ?>/" tabindex="-1" aria-hidden="true"><img <?= pn_img_attrs('houses/' . ($h['ph'][0] ?? ''), '(max-width: 700px) 100vw, 50vw') ?> alt="" loading="lazy"></a>
     <div class="dm-body">
       <p class="dm-line"><i style="--c:<?= pn_e($h['c']) ?>"></i><?= pn_e($h['line']) ?></p>

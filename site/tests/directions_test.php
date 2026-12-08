@@ -17,7 +17,7 @@ pn_t('карточки ведут на страницы и показывают 
 pn_t('ремонт: до и после из одной пары фото', function () {
     pn_test_db();
     $h = pn_partners_html();
-    pn_ok(str_contains($h, 'ba_before.jpg') && str_contains($h, 'ba_after.jpg'), 'пара фото');
+    pn_ok(str_contains($h, 'ba_before-960.webp') && str_contains($h, 'ba_after-960.webp'), 'пара фото');
 });
 pn_t('путь клиента: шаги-ссылки и «Один менеджер на всё» открывает заявку с пакетом', function () {
     pn_test_db();

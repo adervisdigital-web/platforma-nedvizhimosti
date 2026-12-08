@@ -29,6 +29,7 @@ pn_t('srcset и атрибуты картинки', function () {
     pn_eq(pn_srcset(['w480' => '202611/a-480.webp', 'w960' => '202611/a-960.webp', 'w2000' => '202611/a-2000.webp']),
         'uploads/202611/a-480.webp 480w, uploads/202611/a-960.webp 960w, uploads/202611/a-2000.webp 2000w');
     pn_ok(str_contains(pn_img_attrs('u/202611/a'), 'srcset="uploads/202611/a-480.webp 480w'), 'srcset для загруженного');
-    pn_eq(pn_img_attrs('kv_living2'), 'src="assets/img/kv_living2.jpg"');
+    pn_eq(pn_img_attrs('kv_living2'), 'src="assets/img/kv_living2-960.webp" srcset="assets/img/kv_living2-480.webp 480w, assets/img/kv_living2-960.webp 960w, assets/img/kv_living2-1600.webp 1600w" sizes="100vw"', 'фото прототипа — копии WebP (make_webp.py)');
+    pn_eq(pn_img_attrs('net-takogo-foto'), 'src="assets/img/net-takogo-foto.jpg"', 'копий нет — прежний JPG');
     pn_ok(str_contains(pn_img_attrs('houses/u/202611/b'), 'uploads/202611/b-960.webp'), 'загруженное фото дома');
 });

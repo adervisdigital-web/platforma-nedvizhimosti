@@ -2,7 +2,7 @@
 $ph = fn(string $k, string $p) => trim((string) ($s[$k] ?? '')) !== '' ? pn_e((string) $s[$k]) : '<span class="pt-ph">[' . $p . ']</span>';
 $fee = $ph('realtor_fee', 'ВОЗНАГРАЖДЕНИЕ'); $hold = $ph('realtor_hold', 'СРОК ЗАКРЕПЛЕНИЯ'); $pay = $ph('realtor_payout', 'КОГДА ВЫПЛАТА');
 $lead = 'data-lead="quiz" data-title="Стать партнёром" data-want="Риелтор: партнёрство с Платформой" data-ref="rieltoram/"'; ?>
-<section class="sx-hero" style="--sxp:50% 55%"><img class="sx-bg" src="assets/img/ekb_aerial.jpg" srcset="assets/img/ekb_aerial-1280.jpg 1280w, assets/img/ekb_aerial-1920.jpg 1920w, assets/img/ekb_aerial.jpg 2880w" sizes="100vw" alt="" fetchpriority="high" decoding="async"><div class="sx-in">
+<section class="sx-hero" style="--sxp:50% 55%"><img class="sx-bg" src="assets/img/ekb_aerial-1600.webp" srcset="assets/img/ekb_aerial-960.webp 960w, assets/img/ekb_aerial-1600.webp 1600w, assets/img/ekb_aerial-1920.webp 1920w, assets/img/ekb_aerial.jpg 2880w" sizes="100vw" alt="" fetchpriority="high" decoding="async"><div class="sx-in">
 <nav class="pg-bc" aria-label="Навигация"><a href="./">Главная</a> · <span>Риелторам</span></nav>
 <div class="ct-head">
   <h1>Риелторам<i class="ct-dot" aria-hidden="true"></i></h1>

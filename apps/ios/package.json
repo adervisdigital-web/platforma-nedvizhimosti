@@ -1,0 +1,20 @@
+{
+  "name": "platforma-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Приложение для iPhone: личный кабинет сайта в Capacitor. Сборка и загрузка — GitHub Actions на macOS (apps/ios/README.md).",
+  "scripts": {
+    "config": "python3 make_config.py",
+    "sync": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.3.7",
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/ios": "8.3.7",
+    "@capacitor/push-notifications": "8.1.3",
+    "@capgo/capacitor-native-biometric": "8.9.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.3.7"
+  }
+}

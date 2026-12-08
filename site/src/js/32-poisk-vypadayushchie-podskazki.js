@@ -1,7 +1,7 @@
 // поиск: выпадающие подсказки
 function ddOpen(dd, items, pick) {
   if (!items.length) { dd.hidden = true; return; }
-  dd.innerHTML = items.map((x, i) => `<button type="button" role="option" data-i="${i}">${x[0]}${x[1] ? `<small>${x[1]}</small>` : ''}</button>`).join('');
+  dd.innerHTML = items.map((x, i) => `<button type="button" role="option" data-i="${i}">${esc(x[0])}${x[1] ? `<small>${esc(x[1])}</small>` : ''}</button>`).join('');
   dd.hidden = false; $$('button', dd).forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); pick(items[b.dataset.i]); dd.hidden = true; }));
 }
 function ddKeys(inp, dd) {

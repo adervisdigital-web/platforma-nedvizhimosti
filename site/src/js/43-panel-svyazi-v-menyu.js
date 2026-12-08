@@ -22,8 +22,8 @@
     if (!$('#hbCc').checked) { $('#hbCcL').classList.add('bad'); $('#hbCc').focus(); return; }
     PN.send({kind: 'callback', phone: inp.value}, () => {
     const h = ekb().getHours(), openNow = h >= 9 && h < 21; cb.classList.add('sent');
-    $('#hbCbNote').textContent = openNow ? `Звоним на ${inp.value} — держите телефон рядом` : `Позвоним на ${inp.value} завтра в 9:00`;
+    $('#hbCbNote').textContent = openNow ? `Перезвоним на ${inp.value} в течение 15 минут` : `Позвоним на ${inp.value} завтра в 9:00`;
     cb.querySelector('b').textContent = openNow ? 'Уже набираем' : 'Заявка принята';
-    toast(openNow ? 'Перезвоним в течение 30 секунд' : 'Перезвоним завтра в 9:00'); }); });
+    toast(openNow ? 'Перезвоним в течение 15 минут' : 'Перезвоним завтра в 9:00'); }); });
 })();
 

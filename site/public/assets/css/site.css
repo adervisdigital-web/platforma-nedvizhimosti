@@ -200,6 +200,7 @@ footer{background:var(--night);color:#A9A49B;padding:70px 0 100px;font-size:14px
 .fgr{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:30px}
 footer h4{color:var(--milk);font-size:14px;margin:0 0 12px}footer a{display:block;padding:4px 0}footer a:hover{color:var(--milk)}
 .fbot{border-top:1px solid #ffffff1a;margin-top:44px;padding-top:22px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:12px}
+.fbot .fpriv{text-decoration:underline;text-underline-offset:3px}.fbot .fpriv:hover{color:var(--milk)}
 
 .tabbar{display:none}
 @media(min-width:1700px){body{font-size:16px}.res{grid-template-columns:minmax(0,1fr) minmax(460px,34%)}.hd{height:84px}
@@ -776,27 +777,9 @@ main section[id],.after{scroll-margin-top:96px}
 @media(max-width:800px){.desk{border-radius:20px;overflow:hidden;box-shadow:0 30px 60px #00000080}.dk-in{width:210%;margin:-13% 0 -27% -55%;border-radius:0;transform:none!important;box-shadow:none}.desk figcaption{margin:0;padding:12px 0 2px;background:var(--night)}}
 @media(prefers-reduced-motion:reduce){.js .desk .cl li{opacity:1;transform:none}.sig{stroke-dashoffset:0}.desk .seal{transform:none;opacity:1}.you::after{animation:none}}
 
-/* v26 — заставка */
-.ldr{position:fixed;inset:0;z-index:200;background:var(--night);color:var(--milk);display:flex;align-items:center;justify-content:center;transition:transform .8s cubic-bezier(.75,0,.2,1)}
-.ldr.out{transform:translateY(-100%)}.ldr.gone{display:none}
-.ldr-in{display:flex;align-items:center;gap:26px}
-.ldr-mark{width:96px;height:91px;overflow:visible}
-.ldr-arch{fill:#F4F2EE00;stroke:var(--milk);stroke-width:1.2;stroke-dasharray:330;stroke-dashoffset:330;animation:ldraw .9s cubic-bezier(.6,0,.3,1) .1s forwards,lfill .35s ease .95s forwards}
-.ldr-dot{fill:var(--red);transform-box:fill-box;transform-origin:50% 100%;transform:translateY(-140px) scale(.6);opacity:0;animation:ldrop .7s cubic-bezier(.3,.9,.4,1) 1.05s forwards}
-@keyframes ldraw{to{stroke-dashoffset:0}}@keyframes lfill{to{fill:#F4F2EE;stroke-width:0}}
-@keyframes ldrop{0%{transform:translateY(-140px) scale(.6);opacity:0}55%{transform:translateY(4px) scale(1.15,.82);opacity:1}75%{transform:translateY(-6px) scale(.95,1.05);opacity:1}100%{transform:none;opacity:1}}
-.ldr-word b{display:block;font:300 30px/1 Manrope;letter-spacing:.9em;opacity:0;animation:lword .9s cubic-bezier(.2,.7,.2,1) .7s forwards}
-.ldr-word small{display:block;font:400 11px/1 Manrope;letter-spacing:.5em;color:#8A867F;margin-top:12px;opacity:0;animation:lfade .6s ease 1.1s forwards}
-@keyframes lword{to{letter-spacing:.42em;opacity:1}}@keyframes lfade{to{opacity:1}}
-.ldr-bar{position:absolute;left:clamp(16px,3.4vw,110px);right:clamp(16px,3.4vw,110px);bottom:clamp(28px,6vh,64px);height:2px;background:#ffffff1a}
-.ldr-bar i{display:block;height:100%;width:0;background:var(--red);transition:width .3s ease}
-.ldr-pc{position:absolute;right:clamp(16px,3.4vw,110px);bottom:calc(clamp(28px,6vh,64px) + 14px);font:500 13px Manrope;color:#8A867F;font-variant-numeric:tabular-nums}
-.ldr-city{position:absolute;left:clamp(16px,3.4vw,110px);bottom:calc(clamp(28px,6vh,64px) + 14px);font:500 13px Manrope;color:#8A867F}
-.ldr.quick .ldr-arch{animation-duration:.01s,.01s;animation-delay:0s,0s}.ldr.quick .ldr-dot{animation-duration:.3s;animation-delay:.05s}.ldr.quick .ldr-word b,.ldr.quick .ldr-word small{animation-duration:.2s;animation-delay:0s}
+/* v26 — заставка: стили — assets/css/splash.css (общие с кабинетом и приложением) */
 .shot .hbg,.shot .hl>*,.shot .hero h1 i.o,.shot .sbox,.shot .chipv{animation:none!important}
 .js:not(.ready) .hbg,.js:not(.ready) .hl>*,.js:not(.ready) .hero h1 i.o,.js:not(.ready) .sbox,.js:not(.ready) .chipv{animation-play-state:paused}
-@media(max-width:800px){.ldr-in{flex-direction:column;gap:22px;text-align:center}.ldr-mark{width:72px;height:68px}.ldr-word b{font-size:22px}}
-@media(prefers-reduced-motion:reduce){.ldr{transition:opacity .4s}.ldr.out{transform:none;opacity:0}.ldr-arch{animation:none;fill:var(--milk);stroke-width:0}.ldr-dot,.ldr-word b,.ldr-word small{animation:none;opacity:1;transform:none;letter-spacing:.42em}.ldr-word small{letter-spacing:.5em}}
 
 /* v27 — мобильная версия */
 .scan .clist li{padding-left:22px}.scan .clist li::before{left:2px}
@@ -1000,6 +983,7 @@ html.chat-lock,html.chat-lock body{overflow:hidden}
 .g3-n b.roll{animation:groll .45s cubic-bezier(.2,.8,.2,1)}
 @keyframes groll{0%{transform:translateY(40%);opacity:0}100%{transform:none;opacity:1}}
 .g3-n small{font-size:13px;font-weight:600;opacity:.85}
+@media(min-width:801px){.go3.g3-long .g3-n{flex-direction:column;align-items:flex-start;gap:2px}.go3.g3-long .g3-n b{font-size:clamp(40px,3.1vw,54px)}.go3.g3-long .g3-n small{line-height:1.2}}   /* 1206 квартир: слово под числом (плитка 180–230 px) */
 .g3-sw{position:absolute;inset:0;background:linear-gradient(105deg,#fff0 35%,#ffffff33 50%,#fff0 65%);transform:translateX(-100%);pointer-events:none}
 .go3.sweep .g3-sw{animation:gsw .8s ease}
 @keyframes gsw{to{transform:translateX(100%)}}
@@ -1205,3 +1189,41 @@ a[href^="tel:"]{white-space:nowrap}
 .b2b-go::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--red)}
 .b2b-c.dk{background:var(--ink);color:var(--milk)}.b2b-c.dk .b2b-k,.b2b-c.dk .b2b-t{color:#B8B3AA}
 @media(max-width:800px){.b2b{grid-template-columns:minmax(0,1fr)}.b2b-c{padding:20px 20px 22px}}
+/* Блок «Личный кабинет» на рабочем сайте: в экранах ноутбука и телефона — снимки настоящего кабинета (в витрине — живой демо в iframe) */
+.mbp .vp img,.iph .vp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;display:block}
+/* «Установить приложение» (pwa.js): кнопки скрыты, пока браузер не готов к установке; подсказка для iPhone и Android без окна установки */
+[data-pn-install][hidden]{display:none!important}
+.fapp{display:inline-flex;align-items:center;gap:10px;margin-top:20px;padding:11px 20px 11px 14px;border:0;border-radius:999px;background:#F4F2EE12;color:#F4F2EE;font:inherit;font-size:15px;font-weight:600;cursor:pointer;box-shadow:inset 0 0 0 1px #F4F2EE38;transition:background .2s}
+.fapp svg{width:22px;height:21px;fill:#F4F2EE;flex:none}.fapp:hover{background:#F4F2EE24}
+.mn-app{flex:none;display:inline-flex;align-items:center;gap:7px;margin-left:auto;margin-right:10px;min-height:44px;padding:0 16px 0 12px;border:0;border-radius:999px;background:var(--milk);color:var(--night);font:inherit;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
+.mn-app svg{width:20px;height:20px;flex:none}.mn-app-s{display:none}
+.mn-st{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:439px){.mn-app-l{display:none}.mn-app-s{display:inline}}
+/* телефон: в шапке чат вместо сердечка («Избранное» — вкладка нижнего меню) */
+.hb .hb-chat{display:none!important}
+@media(max-width:800px){.hb .hb-chat{display:inline-flex!important}.hb:has(.hb-chat) #favBtn{display:none!important}}
+/* окно «Установить приложение» — assets/css/install.css (общее с кабинетом) */
+
+
+/* уведомление о cookies (assets/js/metrika.js — только когда включена Яндекс Метрика): над нижним меню телефона и плашкой цены */
+.pn-ck{position:fixed;z-index:60;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:440px;display:flex;align-items:center;gap:14px;padding:14px 14px 14px 18px;background:#1C1C1E;color:#F4F2EE;border-radius:18px;box-shadow:0 18px 50px #0000004d;font:14px/1.4 Manrope,system-ui,sans-serif}
+.pn-ck p{margin:0}.pn-ck a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.pn-ck button{flex:none;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#F4F2EE;color:#0E0E0F;font:600 14px Manrope,system-ui,sans-serif;cursor:pointer}
+@media(max-width:800px){.pn-ck{left:10px;right:10px;max-width:none;bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
+
+/* «Перейти к содержанию» — видна только с клавиатуры (header.php) */
+.skipto{position:fixed;left:12px;top:-80px;z-index:10000;padding:12px 18px;border-radius:12px;background:#0E0E0F;color:#fff;font:600 16px/1.2 Manrope,system-ui,sans-serif;text-decoration:none}
+.skipto:focus{top:12px;outline:3px solid #F5553C;outline-offset:2px}
+#main:focus{outline:none}
+
+/* Сравнение на телефоне (src/js/04): подпись строки — над значениями, две квартиры на экран, остальные — прокруткой вбок; сайт и приложение */
+@media (max-width:700px){
+  .ctab-w{overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+  .ctab,.ctab tbody{display:block;min-width:0}
+  .ctab tr{display:grid;grid-template-columns:repeat(var(--n,2),calc(50% - 6px));column-gap:12px;border-bottom:1px solid var(--line)}
+  .ctab tr:last-child{border-bottom:0}
+  .ctab th{grid-column:1/-1;justify-self:start;position:sticky;left:0;width:auto;min-width:0;padding:12px 0 2px;border:0;background:none;font-size:12.5px}
+  .ctab th:empty{display:none}
+  .ctab td{min-width:0;padding:2px 0 10px;border:0;scroll-snap-align:start;overflow-wrap:anywhere}
+  .ctab tr:first-child td{padding-top:4px}
+}

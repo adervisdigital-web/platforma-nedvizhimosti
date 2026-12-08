@@ -23,14 +23,32 @@ function pn_num($v) {
     if ($v === null || $v === '') return null;
     return (float) $v == (int) $v ? (int) $v : (float) $v;
 }
+// Текст из фидов и админки, который JS вставляет в разметку: без угловых скобок, двойных кавычек и управляющих символов.
+// Это второй слой — в JS каждое такое поле и так идёт через esc() (src/js/00-core.js); апостроф и & в атрибутах «"…"» не опасны.
+function pn_plain(?string $s): ?string {
+    if ($s === null) return null;
+    return trim(str_replace(['<', '>', '"', '`'], ['', '', "'", "'"], preg_replace('/[\x00-\x1F\x7F]+/u', '', $s) ?? ''));
+}
+// Проекты домов для страницы: все строки — через pn_plain, цвет линейки — только #RRGGBB (он идёт в style).
+function pn_houses_public(array $houses): array {
+    $clean = function ($v) use (&$clean) { return is_string($v) ? pn_plain($v) : (is_array($v) ? array_map($clean, $v) : $v); };
+    return array_map(function ($h) use ($clean) {
+        $h = $clean($h);
+        if (array_key_exists('c', $h) && !preg_match('/^#[0-9A-Fa-f]{6}$/', (string) $h['c'])) $h['c'] = '#9C968C';
+        return $h;
+    }, $houses);
+}
 // Квартира из базы/seed → объект в форме прототипа v40 (r, s, fl, …), чтобы код разделов не менялся.
 function pn_item_proto(array $a): array {
-    $it = ['id' => isset($a['id']) ? (int) $a['id'] : null, 'img' => $a['photos'][0] ?? '', 'r' => (int) $a['rooms'], 's' => pn_num($a['area']), 'fl' => (int) $a['floor'], 'fls' => (int) $a['floors'],
-        'zk' => $a['complex'] ?? $a['address'] ?? '', 'd' => $a['district'] ?? '', 't' => $a['market'] === 'new' ? 'new' : 'sec',
-        'due' => (int) ($a['due'] ?? 0), 'st' => $a['house_status'] ?? '', 'fin' => $a['finish'] === 'without' ? 'Без отделки' : ($a['finish_label'] ?: 'С отделкой'),
-        'p' => (int) $a['price'], 'x' => pn_num($a['map_x'] ?? null), 'y' => pn_num($a['map_y'] ?? null), 'slug' => $a['slug'] ?? ''];
+    $it = ['id' => isset($a['id']) ? (int) $a['id'] : null, 'img' => pn_plain((string) ($a['photos'][0] ?? '')), 'r' => (int) $a['rooms'], 's' => pn_num($a['area']), 'fl' => (int) $a['floor'], 'fls' => (int) $a['floors'],
+        'zk' => pn_plain((string) ($a['complex'] ?? $a['address'] ?? '')), 'd' => pn_plain((string) ($a['district'] ?? '')), 't' => $a['market'] === 'new' ? 'new' : 'sec',
+        'due' => (int) ($a['due'] ?? 0), 'st' => pn_plain((string) ($a['house_status'] ?? '')),
+        'fin' => $a['finish'] === 'without' ? 'Без отделки' : (pn_plain((string) ($a['finish_label'] ?? '')) ?: 'С отделкой'),
+        'p' => (int) $a['price'], 'x' => pn_num($a['map_x'] ?? null), 'y' => pn_num($a['map_y'] ?? null), 'slug' => pn_plain((string) ($a['slug'] ?? ''))];
+    if (!empty($a['kitchen_area'])) $it['k'] = pn_num($a['kitchen_area']);       // кухня — для сравнения
     if (!empty($a['discount_pct'])) $it['disc'] = (int) $a['discount_pct'];
     if (!empty($a['special'])) $it['special'] = 1;
+    if ($w = pn_price_was($a)) $it['was'] = $w;                                    // цена снижена за 30 дней (app/pricewatch.php)
     return $it;
 }
 // Публичные настройки: без секретов (токены, SMTP, CRM, соль) и без служебных списков.
@@ -41,7 +59,8 @@ function pn_public_settings(array $s): array {
 }
 function pn_visible_reviews(array $reviews, array $settings): array {
     $demo = !empty($settings['show_demo_reviews']);
-    return array_values(array_filter($reviews, fn($r) => !empty($r['published']) && ($demo || empty($r['is_demo']))));
+    // отзыв клиента выходит на сайт, только если он разрешил (галочка в форме отзыва, app/reviews.php)
+    return array_values(array_filter($reviews, fn($r) => !empty($r['published']) && ($demo || empty($r['is_demo'])) && ($r['allow_publish'] ?? 1)));
 }
 const PN_MAIN_CAP = 60;   // на главной — подборка; весь список — в каталоге
 // Подборка главной при большом каталоге: спецпредложения и скидки, затем лучшая цена за м² — по кругу из разных ЖК и комнатности.
@@ -60,7 +79,7 @@ function pn_main_pick(array $apts, int $cap = PN_MAIN_CAP): array {
 function pn_main_all(array $apts): array {
     $d = []; $z = []; $rows = [];
     foreach ($apts as $a) {
-        $dk = (string) ($a['district'] ?? ''); $zk = (string) ($a['complex'] ?? $a['address'] ?? '');
+        $dk = pn_plain((string) ($a['district'] ?? '')); $zk = pn_plain((string) ($a['complex'] ?? $a['address'] ?? ''));
         $d[$dk] ??= count($d); $z[$zk] ??= count($z);
         $rows[] = [$a['market'] === 'new' ? 'new' : 'sec', (int) $a['rooms'], (int) $a['price'], $a['finish'] === 'with' ? 1 : 0, (int) ($a['due'] ?? 0),
             $d[$dk], $z[$zk], (int) ($a['discount_pct'] ?? 0), (int) ($a['special'] ?? 0)];
@@ -75,7 +94,7 @@ function pn_page_data(array $src, array $cfg): array {
         'total'    => count($pub),
         'capped'   => count($pub) > PN_MAIN_CAP,
         'all'      => count($pub) > PN_MAIN_CAP ? pn_main_all($pub) : null,
-        'houses'   => $src['houses'],
+        'houses'   => pn_houses_public($src['houses']),
         'reviews'  => pn_visible_reviews($src['reviews'], $s),
         'faq'      => $src['faq'],
         'quick'    => $src['quick'],
@@ -85,6 +104,7 @@ function pn_page_data(array $src, array $cfg): array {
         'settings' => pn_public_settings($s),
         'demo'     => (bool) $cfg['demo'],
         'api'      => 'api/',
+        'tiles'    => $cfg['demo'] ? null : 'tiles/{z}/{x}/{y}.png',          // плитки карты через наш сервер (app/tiles.php); витрина — OSM напрямую
     ];
 }
 function pn_data_json(array $data): string {

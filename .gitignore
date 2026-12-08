@@ -6,3 +6,9 @@ _source/refs/
 _проверка_ТЗ/
 _private/
 .superpowers/
+
+# состояние tools/deploy.py (хеши выложенных файлов)
+tools/.deploy_state.json
+
+# План для инвестора: снимки страниц для проверки (собирает 14_Инвестор/build.py)
+14_Инвестор/_check/

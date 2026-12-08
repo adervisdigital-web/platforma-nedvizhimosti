@@ -1,6 +1,10 @@
 # Reg.ru (Apache): всё, что не файл, — во фронт-контроллер
 Options -Indexes
+AddType application/manifest+json .webmanifest
 ServerSignature Off
+# отказы (служебные файлы ниже) — своя страница 404 сайта вместо фирменной 403 хостинга (769 КБ с рекламой Reg.ru);
+# заодно не видно, есть ли такой файл
+ErrorDocument 403 /index.php
 RewriteEngine On
 # служебные файлы (.htaccess, .user.ini, .git…) не отдаются
 RewriteRule (^|/)\.(?!well-known/) - [F,L]

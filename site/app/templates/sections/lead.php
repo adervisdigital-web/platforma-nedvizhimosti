@@ -13,7 +13,7 @@
       <div class="f"><label for="ln">Как к вам обращаться</label><input id="ln" autocomplete="name" placeholder="Имя"></div>
       <div class="f"><label for="lp">Телефон</label><input id="lp" type="tel" autocomplete="tel" placeholder="+7 (___) ___-__-__" aria-describedby="lpErr"><span class="err" id="lpErr">Введите номер полностью — 10 цифр после +7</span></div></fieldset>
     <div class="qnav"><button type="button" class="btn ghost" id="qBack" hidden>Назад</button><button type="button" class="btn red" id="qNext">Дальше</button><button class="btn red" type="submit" id="qSend" hidden>Получить подборку</button></div>
-    <label class="cns" id="lcL"><input type="checkbox" id="lc"> <span>Согласен на <a href="privacy/" target="_blank">обработку персональных данных</a></span></label>
+    <label class="cns" id="lcL"><input type="checkbox" id="lc"> <span>Даю <a href="soglasie/" target="_blank">согласие на обработку персональных данных</a> и принимаю <a href="privacy/" target="_blank">политику</a></span></label>
     <div class="done"><b>Заявка принята<i class="o"></i></b>Менеджер позвонит и пришлёт подборку. Если удобнее — напишите в чат на сайте.</div>
   </form>
 </div></section>

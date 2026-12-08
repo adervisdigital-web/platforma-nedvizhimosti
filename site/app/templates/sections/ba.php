@@ -2,7 +2,7 @@
   <div class="br">[ <b>●</b> Ремонт ]</div>
   <h2 class="t">Ремонт без многоточий<i class="o"></i></h2>
   <div class="rwrap">
-    <div class="ba wide" id="baBox"><img src="assets/img/ba_before.jpg?v=2" alt="Квартира без отделки: бетонные стены и пол, панорамное окно"><img class="after" src="assets/img/ba_after.jpg?v=3" alt="Та же квартира после нашего ремонта: гостиная с диваном и креслом"><span class="hdl" id="baH"></span><span class="l1">До</span><span class="l2">После</span>
+    <div class="ba wide" id="baBox"><img <?= pn_img_attrs('ba_before', '100vw') ?> alt="Квартира без отделки: бетонные стены и пол, панорамное окно"><img class="after" <?= pn_img_attrs('ba_after', '100vw') ?> alt="Та же квартира после нашего ремонта: гостиная с диваном и креслом"><span class="hdl" id="baH"></span><span class="l1">До</span><span class="l2">После</span>
       <span class="bacap">Одна и та же комната · 63 м² · около 6 месяцев</span><input type="range" min="0" max="100" value="50" id="baR" aria-label="Сравнить до и после ремонта"></div>
     <ol class="bsteps" id="bSteps">
       <li><button type="button" data-v="85"><i>1</i><b>Замер и смета</b><span>Каждая позиция и итог — до оплаты.</span></button></li>

@@ -220,3 +220,36 @@ pn_t('фид: недоступный сервер картинок — посл�
     pn_eq([$r['ok'], $r['err'], $r['skipped']], [0, 3, 2]);
     pn_eq((int) pn_db()->query("select count(*) from feed_images where tries = 0 and status = 'new'")->fetchColumn(), 2, 'пропущенные не считаются неудачей');
 });
+
+// Аудит 2026-12-04, S8: фид с заданным застройщиком не переписывает ЖК, у которого уже стоит проверенный застройщик.
+pn_t('фид: ЖК с проверенным застройщиком не переходит к застройщику фида; непроверенный — переходит', function () {
+    $db = pn_test_db(); $GLOBALS['PN_UPLOADS'] = __DIR__ . '/_tmp/uploads'; feed_fake_fetch();
+    $db->exec("insert into developers(name, verified) values ('Свой', 1)"); $own = (int) $db->lastInsertId();
+    $db->exec("insert into developers(name, verified) values ('Неизвестный', 0)"); $unk = (int) $db->lastInsertId();
+    $db->exec("insert into developers(name, verified) values ('Атлас', 1)"); $did = (int) $db->lastInsertId();
+    $db->prepare("insert into complexes(slug, name, developer_id) values ('zhk-testovyy-park', 'ЖК Тестовый парк', ?)")->execute([$own]);
+    $db->prepare("insert into complexes(slug, name, developer_id) values ('zhk-novyy-kvartal', 'ЖК Новый квартал', ?)")->execute([$unk]);
+    $db->prepare('insert into feeds(name, url, developer_id) values (?,?,?)')->execute(['Атлас', 'https://feed.test/a.xml', $did]);
+    pn_feed_import((int) $db->lastInsertId());
+    $dev = fn($slug) => (int) $db->query("select developer_id from complexes where slug = '$slug'")->fetchColumn();
+    pn_eq($dev('zhk-testovyy-park'), $own, 'проверенный застройщик ЖК остался');
+    pn_eq($dev('zhk-novyy-kvartal'), $did, 'непроверенный заменён застройщиком фида');
+});
+
+// 04.12: список «Выгрузки» падал (no such column: a.id) — сортировку брали по псевдониму из первого «from», а он во вложенном подзапросе.
+pn_t('админка: список выгрузок открывается и сортируется по своей таблице', function () {
+    require_once __DIR__ . '/auth_test.php';
+    $fid = feed_test_setup();
+    $db = pn_db(); $db->prepare('insert into users(login,password_hash,role) values (?,?,?)')->execute(['fboss', password_hash('Верный-пароль-1', PASSWORD_DEFAULT), 'admin']);
+    $_SESSION = []; pn_eq(Auth::login('fboss', 'Верный-пароль-1'), true);
+    [$code, , $h] = pn_route('GET', '/admin/feeds');
+    pn_eq($code, 200); pn_ok(str_contains($h, 'Тестовый фид'), 'выгрузка в списке');
+    pn_eq(pn_sql_main_alias("select f.*, (select count(*) from apartments a where a.feed_id = f.id) as n from feeds f"), 'f');
+    pn_eq(pn_sql_main_alias("select a.* from apartments a left join complexes c on c.id = a.complex_id"), 'a');
+});
+pn_t('pn_sql_main_alias: перевод строки перед from, «as», таблица без псевдонима', function () {
+    pn_eq(pn_sql_main_alias("select f.*,\n (select 1 from x y) as n\nfrom feeds f"), 'f');
+    pn_eq(pn_sql_main_alias("select * from feeds as ff where 1"), 'ff');
+    pn_eq(pn_sql_main_alias("select * from users order by login"), '');
+    pn_eq(pn_sql_main_alias("select * from users"), '');
+});

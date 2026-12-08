@@ -1,0 +1,5 @@
+# Создаются при сборке (CI): npm-пакеты, iOS-проект Capacitor, конфиг и экран без сети с доменом из настроек.
+node_modules/
+ios/
+www/
+capacitor.config.json

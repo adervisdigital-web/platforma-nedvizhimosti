@@ -1,0 +1,91 @@
+# Приложение для iPhone: сборка на macOS и загрузка в App Store Connect (затем — TestFlight и отправка на проверку).
+# Запуск вручную: GitHub → Actions → «iOS» → Run workflow → версия. Подробно — apps/ios/README.md.
+# Настройки репозитория (Settings → Secrets and variables → Actions):
+#   переменные: SITE_DOMAIN (окончательный домен), IOS_BUNDLE_ID, APP_NAME и SITE_PHONE (необязательно);
+#   секреты: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (ключ App Store Connect API с ролью App Manager — содержимое .p8).
+name: iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версия в App Store, например 1.0.0'
+        required: true
+        default: '1.0.0'
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/ios
+    env:
+      SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+      IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+      APP_NAME: ${{ vars.APP_NAME || 'Платформа' }}
+      SITE_PHONE: ${{ vars.SITE_PHONE || '+7 965 500-29-18' }}
+      VERSION: ${{ inputs.version }}
+      BUILD: ${{ github.run_number }}
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/ios/package-lock.json
+
+      - name: Пакеты Capacitor
+        run: npm ci
+
+      - name: Настройки приложения (домен, Bundle ID, экран без сети)
+        run: python3 make_config.py --domain "$SITE_DOMAIN" --bundle "$IOS_BUNDLE_ID" --name "$APP_NAME" --phone "$SITE_PHONE"
+
+      - name: iOS-проект (создаётся заново, затем push, Face ID, иконка, заставка)
+        run: |
+          [ -d ios ] || npx cap add ios
+          npx cap sync ios
+          python3 patch_native.py
+
+      - name: Ключ App Store Connect API
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+
+      - name: Архив (подпись — автоматически, по ключу API)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGN_ENTITLEMENTS=App/App.entitlements \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD"
+
+      - name: Загрузка в App Store Connect
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Удалить ключ
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

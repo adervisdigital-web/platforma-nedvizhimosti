@@ -3,6 +3,7 @@
 // Данные — из data.js (#pn-data: faq, quick, settings, demo, api). Повторяет модули src/js 10, 12, 18, 20, 22, 30, 43, 46.
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));   // как в src/js/00-core.js
   const html = document.documentElement;
 
   // ---- уведомление
@@ -37,7 +38,7 @@
     document.fonts && document.fonts.ready.then(ndActive);
   }
 
-  // ---- связь: часы Екатеринбурга, меню телефона, «перезвоним за 30 секунд»
+  // ---- связь: часы Екатеринбурга, меню телефона, «перезвоним в течение 15 минут»
   const ph = $('#hbPh'), pop = $('#hbPop'), cb = $('#hbCb'), inp = $('#hbTel');
   const ekb = () => { const d = new Date(), u = d.getTime() + d.getTimezoneOffset() * 6e4; return new Date(u + 5 * 36e5); };
   if (ph && pop) {
@@ -62,9 +63,9 @@
       if (!$('#hbCc').checked) { $('#hbCcL').classList.add('bad'); $('#hbCc').focus(); return; }
       PN.send({kind: 'callback', phone: inp.value}, () => {
         const h = ekb().getHours(), openNow = h >= 9 && h < 21; cb.classList.add('sent');
-        $('#hbCbNote').textContent = openNow ? `Звоним на ${inp.value} — держите телефон рядом` : `Позвоним на ${inp.value} завтра в 9:00`;
+        $('#hbCbNote').textContent = openNow ? `Перезвоним на ${inp.value} в течение 15 минут` : `Позвоним на ${inp.value} завтра в 9:00`;
         cb.querySelector('b').textContent = openNow ? 'Уже набираем' : 'Заявка принята';
-        toast(openNow ? 'Перезвоним в течение 30 секунд' : 'Перезвоним завтра в 9:00'); }); });
+        toast(openNow ? 'Перезвоним в течение 15 минут' : 'Перезвоним завтра в 9:00'); }); });
   }
 
   // ---- «Избранное» и «Сравнить»: те же списки, что на главной (localStorage pn_fav / pn_cmp, номера квартир — id в базе, как в PN.items());
@@ -86,7 +87,26 @@
     if (id < 0) return;
     if (!v.includes(id) && op === 'cmp' && v.length >= 4) { toast('Сравнить можно до 4 квартир — уберите одну из сравнения'); return; }
     const on = !v.includes(id); write(k, on ? v.concat(id) : v.filter(x => x !== id)); counts(); marks();
-    if (on) toast(op === 'fav' ? 'Добавили в избранное — смотрите в шапке' : `В сравнении: ${count(k)}. Откройте «Сравнить» в шапке`);
+    const app = document.documentElement.classList.contains('pn-app');   // в приложении шапки нет — вкладки снизу
+    if (on) toast(op === 'fav' ? (app ? 'Добавили — смотрите во вкладке «Избранное»' : 'Добавили в избранное — смотрите в шапке')
+      : `В сравнении: ${count(k)}. ` + (app ? 'Сравнить — во вкладке «Избранное»' : 'Откройте «Сравнить» в шапке'));
+  });
+  // Проекты домов: [data-hfav] (страница дома, карточки в приложении), список — pn_hfav (адреса проектов, до 30); смотреть — «Избранное» кабинета.
+  const hread = () => { try { const v = JSON.parse(localStorage.getItem('pn_hfav') || '[]'); return Array.isArray(v) ? v.filter(s => typeof s === 'string') : []; } catch (e) { return []; } };
+  const hmarks = () => { const h = hread(); $$('[data-hfav]').forEach(b => b.setAttribute('aria-pressed', h.includes(b.dataset.hfav))); };
+  hmarks();
+  addEventListener('storage', e => { if (e.key === 'pn_hfav') hmarks(); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-hfav]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const s = b.dataset.hfav, v = hread();
+    if (!/^[a-z0-9-]{1,60}$/.test(s)) return;
+    const on = !v.includes(s);
+    if (on && v.length >= 30) { toast('В избранном уже 30 проектов — уберите один'); return; }
+    try { localStorage.setItem('pn_hfav', JSON.stringify(on ? v.concat(s) : v.filter(x => x !== s))); } catch (x) {}
+    hmarks();
+    const app = document.documentElement.classList.contains('pn-app');
+    if (on) toast(app ? 'Проект сохранён — смотрите во вкладке «Избранное»' : 'Проект сохранён — он в «Избранном» личного кабинета');
   });
   [['#favCnt', 'pn_fav', '#favBtn', 'fav'], ['#cmpCnt', 'pn_cmp', '#cmpBtn', 'cmp']].forEach(([c, k, b, op]) => {
     const btn = $(b); btn && btn.addEventListener('click', () => {
@@ -116,14 +136,17 @@
     const ask = q => { say(q, 1); const t = say('печатает…'); t.className = 'typing';
       const hit = FAQ.find(([re]) => re.test(q));
       setTimeout(() => { t.className = ''; t.innerHTML = hit ? hit[1] : 'Передам вопрос менеджеру — он свяжется с вами. Оставьте телефон в <a href="./#lead" data-lead="quiz" data-title="Перезвоним" data-want="Вопрос из чата">форме</a> или позвоните: <a href="tel:+79655002918">+7 965 500-29-18</a>.'; log.scrollTop = log.scrollHeight; }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700); };
-    $('#chatQ').innerHTML = QUICK.map(q => `<button type="button">${q}</button>`).join('');
+    $('#chatQ').innerHTML = QUICK.map(q => `<button type="button">${esc(q)}</button>`).join('');
     $$('#chatQ button').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
     $('#chatForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#chatIn').value.trim(); if (v) { ask(v); $('#chatIn').value = ''; } });
     const fitChat = () => { const v = window.visualViewport; if (!v || innerWidth > 800 || chat.hidden) { chat.style.height = chat.style.top = ''; return; }
       chat.style.top = v.offsetTop + 'px'; chat.style.height = v.height + 'px'; log.scrollTop = log.scrollHeight; };
     if (window.visualViewport) { visualViewport.addEventListener('resize', fitChat); visualViewport.addEventListener('scroll', fitChat); }
+    let chatFrom = null;
     window.openChat = o => {
+      if (o && chat.hidden) chatFrom = document.activeElement;                  // закрыли — фокус туда, откуда открыли
       chat.hidden = !o; fab && (fab.hidden = o, fab.setAttribute('aria-expanded', o));
+      if (!o) { const t = chatFrom && chatFrom.isConnected && chatFrom !== document.body && chatFrom.getClientRects().length ? chatFrom : fab; chatFrom = null; t && t.focus({ preventScroll: true }); }
       if (o && !greeted) { say('Здравствуйте! Я помощник Платформы и отвечаю круглосуточно. Спросите про квартиры, ипотеку, ремонт или дома.'); greeted = true; }
       if (o && matchMedia('(hover:hover)').matches) $('#chatIn').focus();
       const mob = innerWidth <= 800; html.classList.toggle('chat-lock', o && mob); if (o && mob) fitChat();

@@ -1205,3 +1205,5 @@ a[href^="tel:"]{white-space:nowrap}
 .b2b-go::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--red)}
 .b2b-c.dk{background:var(--ink);color:var(--milk)}.b2b-c.dk .b2b-k,.b2b-c.dk .b2b-t{color:#B8B3AA}
 @media(max-width:800px){.b2b{grid-template-columns:minmax(0,1fr)}.b2b-c{padding:20px 20px 22px}}
+/* Блок «Личный кабинет» на рабочем сайте: в экранах ноутбука и телефона — снимки настоящего кабинета (в витрине — живой демо в iframe) */
+.mbp .vp img,.iph .vp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;display:block}

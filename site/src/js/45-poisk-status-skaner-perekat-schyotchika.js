@@ -6,6 +6,7 @@
   function upd() {
     const v = +n.textContent || 0;
     $('#goL').textContent = plural(v, 'квартира', 'квартиры', 'квартир');
+    btn.classList.toggle('g3-long', v >= 1000);   // 4+ цифры (настоящий фид): слово — под числом, иначе «квартир» обрезалось у края плитки
     $('#sStat').innerHTML = `<span class="lg">обновлено в ${hhmm} · </span>подходит <b>${v}</b> из ${PN.total()}<span class="lg"> проверенных</span>`;
     if (n.textContent !== last) { last = n.textContent;
       [n, btn, line].forEach(el => el.classList.remove('roll', 'sweep', 'scan')); void n.offsetWidth;

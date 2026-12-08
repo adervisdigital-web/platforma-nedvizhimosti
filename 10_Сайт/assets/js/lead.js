@@ -37,7 +37,9 @@
     lq.innerHTML = `<form class="lq-f" novalidate>
       <button type="button" class="lq-x" aria-label="Закрыть">×</button>
       <p class="lq-r">[<i></i>Заявка ]</p><h2 id="lqT"></h2><p class="lq-what" id="lqW"></p>
-      <div class="lq-when" hidden><span>Когда удобно посмотреть</span><div role="radiogroup" aria-label="Когда удобно посмотреть">${['Сегодня', 'Завтра', 'В выходные', 'Обсудим по телефону'].map((t, i) => `<button type="button" role="radio" aria-checked="${i === 3}">${t}</button>`).join('')}</div></div>
+      <div class="lq-when" hidden><span>Когда удобно посмотреть</span><div role="radiogroup" class="lq-day" aria-label="День просмотра">${['Сегодня', 'Завтра', 'В выходные', 'Другой день', 'Обсудим по телефону'].map((t, i) => `<button type="button" role="radio" aria-checked="${i === 4}">${t}</button>`).join('')}</div>
+        <input type="date" class="lq-date" aria-label="Дата просмотра" hidden>
+        <div role="radiogroup" class="lq-part" aria-label="Время суток" hidden>${['Утро', 'День', 'Вечер'].map(t => `<button type="button" role="radio" aria-checked="false">${t}</button>`).join('')}</div></div>
       <label class="lq-l"><span>Как к вам обращаться</span><input name="name" autocomplete="given-name" maxlength="80" placeholder="Имя"></label>
       <label class="lq-l"><span>Телефон</span><input name="phone" type="tel" autocomplete="tel" placeholder="+7 (___) ___-__-__" required></label>
       <label class="cns lq-c"><input type="checkbox" name="cc"> <span>Согласен на <a href="privacy/" target="_blank">обработку персональных данных</a></span></label>
@@ -51,14 +53,36 @@
     $('.lq-x', lq).addEventListener('click', () => lq.close());
     $('.lq-done', lq).addEventListener('click', () => lq.close());
     lq.addEventListener('click', e => { if (e.target === lq) lq.close(); });
-    $$('.lq-when [role=radio]', lq).forEach(b => b.addEventListener('click', () => $$('.lq-when [role=radio]', lq).forEach(x => x.setAttribute('aria-checked', x === b))));
+    const pick = (grp, b) => $$('[role=radio]', grp).forEach(x => x.setAttribute('aria-checked', x === b));
+    const dayG = $('.lq-day', lq), partG = $('.lq-part', lq), dateI = $('.lq-date', lq);
+    dateI.min = new Date().toISOString().slice(0, 10);
+    $$('[role=radio]', dayG).forEach(b => b.addEventListener('click', () => {
+      pick(dayG, b);
+      const t = b.textContent;
+      dateI.hidden = t !== 'Другой день'; partG.hidden = t === 'Обсудим по телефону';
+      if (!dateI.hidden) dateI.focus();
+    }));
+    $$('[role=radio]', partG).forEach(b => b.addEventListener('click', () => pick(partG, b)));
+    // Вошёл в личный кабинет — подставить имя и телефон (заявка появится в кабинете).
+    if (/(?:^|;\s*)pn_in=1/.test(document.cookie))                    // метку входа ставит сервер; гостю запрос не нужен
+    fetch('api/me/me', {credentials: 'same-origin', headers: {Accept: 'application/json'}}).then(r => r.ok ? r.json() : null).then(j => {
+      if (!j || !j.ok) return;
+      if (!f.elements.name.value && j.name) f.elements.name.value = j.name;
+      if (!ph.value && j.phone) ph.value = j.phone;
+    }).catch(() => {});
     f.elements.cc.addEventListener('change', () => f.querySelector('.lq-c').classList.remove('bad'));
     ph.addEventListener('input', () => ph.closest('.lq-l').classList.remove('bad'));
     f.addEventListener('submit', e => { e.preventDefault();
       if (!/^\+7/.test(ph.value) || ph.value.replace(/\D/g, '').length !== 11) { ph.closest('.lq-l').classList.add('bad'); $('#lqN').textContent = 'Проверьте номер: нужен российский номер, 10 цифр после +7'; ph.focus(); return; }
       if (!f.elements.cc.checked) { f.querySelector('.lq-c').classList.add('bad'); $('#lqN').textContent = 'Отметьте согласие на обработку персональных данных'; f.elements.cc.focus(); return; }
       const d = lq._ctx, sb = $('.lq-s', lq); sb.disabled = true; $('#lqN').textContent = 'Отправляем…';
-      const slot = d.kind === 'viewing' ? ($('.lq-when [aria-checked="true"]', lq) || {}).textContent || '' : '';
+      let slot = '';
+      if (d.kind === 'viewing') {
+        const day = ($('.lq-day [aria-checked="true"]', lq) || {}).textContent || '', part = ($('.lq-part [aria-checked="true"]', lq) || {}).textContent || '';
+        const dv = $('.lq-date', lq).value;
+        slot = day === 'Другой день' ? (dv ? dv.split('-').reverse().slice(0, 2).join('.') : day) : day;
+        if (part && day !== 'Обсудим по телефону') slot += ', ' + part.toLowerCase();
+      }
       PN.send({kind: d.kind, phone: ph.value, name: f.elements.name.value.trim(), want: d.want, object_ref: d.ref, slot}, r => {
         const open = ekbHour() >= 9 && ekbHour() < 21;
         $('#lqOk').textContent = (r && r.demo) ? 'Это демо-версия сайта: заявка никуда не отправлена.' : (open ? 'Менеджер перезвонит на ' + ph.value + ' в рабочее время, обычно в течение получаса.' : 'Сейчас офис закрыт — перезвоним на ' + ph.value + ' завтра с 9:00.');

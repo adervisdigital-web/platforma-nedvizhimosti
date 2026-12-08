@@ -14,7 +14,8 @@ function pn_subpage(int $code, string $tpl, array $vars, array $seo, array $grap
     $cur = ['kvartiry' => 'kvartiry', 'zhk' => 'kvartiry', 'doma' => 'doma', 'remont' => 'remont', 'ipoteka' => 'ipoteka'][$seg] ?? '';
     // данные каркаса: помощник в чате, «перезвоним» (демо или api), телефон — без списков квартир
     $src = pn_source();
-    $shell = ['faq' => $src['faq'], 'quick' => $src['quick'], 'settings' => pn_public_settings($s), 'demo' => (bool) $cfg['demo'], 'api' => 'api/'];
+    $shell = ['faq' => $src['faq'], 'quick' => $src['quick'], 'settings' => pn_public_settings($s), 'demo' => (bool) $cfg['demo'], 'api' => 'api/',
+        'tiles' => $cfg['demo'] ? null : 'tiles/{z}/{x}/{y}.png'];              // плитки карты: рабочий сайт — через наш сервер, витрина — OSM
     return pn_render('page', ['base_tag' => $robots . '<base href="' . $base . '">', 'cur' => $cur, 'shell_json' => pn_data_json($shell),
         'seo_head' => $head, 'jsonld' => seo_jsonld($graph, $s), 'settings' => pn_public_settings($s),
         'content' => pn_render($tpl, $vars + ['settings' => pn_public_settings($s)])]);
@@ -37,8 +38,8 @@ function pn_page_apartment(string $slug): ?string {
     $title = pn_apt_title($a);
     $where = $a['complex'] ?? $a['address'];
     $seo = ['title' => "$title — купить в Екатеринбурге | Платформа недвижимости",
-        'description' => sprintf('%s %s, %d/%d этаж, %s (%s). Цена %s, %s. Проверено Платформой недвижимости, 0 ₽ комиссии.',
-            pn_rooms($a['rooms']), pn_area($a['area']), $a['floor'], $a['floors'], $where, $a['district'], pn_rub($a['price']), mb_strtolower($a['house_status'])),
+        'description' => sprintf('%s %s, %s этаж, %s (%s). Цена %s, %s. Проверено Платформой недвижимости, 0 ₽ комиссии.',
+            pn_rooms($a['rooms']), pn_area($a['area']), pn_floor_txt($a), $where, $a['district'], pn_rub($a['price']), mb_strtolower($a['house_status'])),
         'path' => "kvartiry/{$a['slug']}/", 'image' => 'assets/img/' . ($a['photos'][0] ?? 'ekb_dusk') . '.jpg', 'type' => 'product'];
     $site = pn_site_url($s);
     $graph = [['@type' => 'Product', 'name' => $title, 'image' => $site . $seo['image'], 'description' => $seo['description'],
@@ -80,34 +81,69 @@ function pn_sitemap(): string {
     foreach (Repo::apartments() as $a) $urls[] = $site . "kvartiry/{$a['slug']}/";
     foreach (Repo::houses() as $h) $urls[] = $site . "doma/{$h['slug']}/";
     foreach (pn_catalog_paths() as $p) $urls[] = $site . $p;
+    if ($arts = pn_articles()) { $urls[] = $site . 'stati/'; foreach ($arts as $a) $urls[] = $site . "stati/{$a['slug']}/"; }   // только опубликованные
     return '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
         . implode('', array_map(fn($u) => '<url><loc>' . pn_e($u) . '</loc></url>', $urls)) . "</urlset>\n";
 }
 
 function pn_route(string $method, string $path, array $post = [], array $files = []): array {
-    try { return pn_route_inner($method, $path, $post, $files); }
+    try { $r = pn_route_inner($method, $path, $post, $files); }
     catch (PnHttp $e) {
         if ($e->status >= 300 && $e->status < 400) return [$e->status, $e->headers, ''];
         return [$e->status, ['Content-Type' => 'text/plain; charset=utf-8'], $e->getMessage()];
     }
+    if (str_starts_with((string) ($r[1]['Content-Type'] ?? ''), 'text/html') && is_string($r[2])) $r[2] = pn_html_versions($r[2]);   // ?v= у стилей и скриптов
+    if (pn_site_noindex()) $r[1]['X-Robots-Tag'] = 'noindex, nofollow';            // до запуска — ни одна страница не в поиске
+    return $r;
+}
+// Галочка «Скрыть сайт от поисковиков (до запуска)»: демо-данные на настоящем домене не попадают в Яндекс и Google.
+function pn_site_noindex(): bool {
+    try { return !empty(Repo::settingsAll()['site_noindex']); } catch (Throwable $e) { return false; }
 }
 function pn_route_inner(string $method, string $path, array $post, array $files): array {
     $query = (string) (parse_url($path, PHP_URL_QUERY) ?? '');
     $path = '/' . ltrim(rawurldecode(parse_url($path, PHP_URL_PATH) ?: '/'), '/');
+    $GLOBALS['PN_PATH'] = $path;                                         // оболочке приложения (appshell.php) — какая вкладка активна
     if ($path === '/admin' || str_starts_with($path, '/admin/')) return pn_admin_route($method, $path, $post, $files);
+    if ($path === '/kabinet') return [301, ['Location' => '/kabinet/'], ''];
+    if (str_starts_with($path, '/kabinet/')) return pn_cabinet_route($method, $path, $query, $post);   // личный кабинет
+    if (str_starts_with($path, '/api/me/')) {
+        $GLOBALS['PN_QUERY'] = $query;
+        [$code, $body] = pn_api_me(substr($path, 8), $method, $post, isset($_SERVER['HTTP_X_CSRF']) ? (string) $_SERVER['HTTP_X_CSRF'] : null);
+        return [$code, ['Content-Type' => 'application/json; charset=utf-8'], $body];
+    }
+    if ($path === '/.well-known/assetlinks.json') {                    // привязка домена к Android-приложению (TWA); нет настроек — 404
+        $j = pn_assetlinks(Repo::settingsAll());
+        return $j === null ? [404, ['Content-Type' => 'text/plain; charset=utf-8'], 'Not found'] : [200, ['Content-Type' => 'application/json', 'Cache-Control' => 'max-age=3600'], $j];
+    }
+    if ($path === '/sw.js')                                               // сервис-воркер PWA: версия кэша — хеш файлов оболочки
+        return [200, ['Content-Type' => 'application/javascript; charset=utf-8', 'Cache-Control' => 'no-cache'], pn_sw_js()];
+    if (preg_match('~^/tiles/(\d{1,2})/(\d{1,7})/(\d{1,7})\.png$~', $path, $m))   // плитки карты через наш сервер (app/tiles.php, 152-ФЗ)
+        return pn_tile_route((int) $m[1], (int) $m[2], (int) $m[3]);
+    if ($path === '/offline.html')                                        // экран «Нет сети» (его кэширует сервис-воркер)
+        return [200, ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-cache', 'X-Robots-Tag' => 'noindex'], pn_offline_html()];
     $demo = pn_config()['demo'];
     if ($path === '/' || $path === '/index.html') return pn_html_response(200, pn_render('layout', pn_page_vars()));
     if ($path === '/robots.txt') {
-        $body = $demo ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nDisallow: /admin/\nDisallow: /api/\nSitemap: " . pn_site_url(Repo::settingsAll()) . "sitemap.xml\n";
+        $body = $demo || pn_site_noindex() ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nDisallow: /admin/\nDisallow: /api/\nSitemap: " . pn_site_url(Repo::settingsAll()) . "sitemap.xml\n";
         return [200, ['Content-Type' => 'text/plain; charset=utf-8'], $body];
     }
     if ($path === '/sitemap.xml' && !$demo) return [200, ['Content-Type' => 'application/xml; charset=utf-8'], pn_sitemap()];
+    if ($path === '/tg/hook/' && $method === 'POST') {                  // вебхук Telegram-бота: вход в кабинет
+        [$code, $body] = tg_webhook($post, (string) ($_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] ?? ''), pn_now());
+        return [$code, ['Content-Type' => 'application/json; charset=utf-8'], $body];
+    }
+    if (preg_match('~^/podborka/([A-Za-z0-9_-]{16,40})/$~', $path, $m)) return pn_selection_page($m[1]);   // подборка от менеджера (app/selections.php)
+    if ($method === 'POST' && preg_match('~^/api/podborka/([A-Za-z0-9_-]{16,40})/like$~', $path, $m)) return pn_selection_like($m[1], $post);
     if (str_starts_with($path, '/api/')) {
         $GLOBALS['PN_QUERY'] = $query;
         [$code, $body] = pn_api(substr($path, 5), $method, $post);
         return [$code, ['Content-Type' => 'application/json; charset=utf-8'], $body];
     }
     if (preg_match('~^/(kvartiry|doma|zhk|zastroyshchiki)(/rayon)?/([a-z0-9-]+)$~', $path) || in_array($path, ['/kvartiry', '/doma', '/remont', '/ipoteka', '/rieltoram', '/zastroyshchikam'], true)) return [301, ['Location' => "$path/"], ''];
+    if ($path === '/stati') return [301, ['Location' => '/stati/'], ''];
+    if ($path === '/stati/' && ($h = pn_page_articles()) !== null) return pn_html_response(200, $h);   // статьи (app/articles.php)
+    if (preg_match('~^/stati/([a-z0-9-]+)/$~', $path, $m) && ($h = pn_page_article($m[1])) !== null) return pn_html_response(200, $h);
     if ($path === '/doma/') return pn_html_response(200, pn_page_houses());
     if ($path === '/remont/') return pn_html_response(200, pn_page_remont());
     if ($path === '/ipoteka/') return pn_html_response(200, pn_page_ipoteka());
@@ -119,6 +155,9 @@ function pn_route_inner(string $method, string $path, array $post, array $files)
     if (preg_match('~^/zhk/([a-z0-9-]+)/$~', $path, $m) && ($h = pn_page_zhk($m[1], $query)) !== null) return pn_html_response(200, $h);
     if (preg_match('~^/kvartiry/([a-z0-9-]+)/$~', $path, $m) && ($h = pn_page_apartment($m[1])) !== null) return pn_html_response(200, $h);
     if (preg_match('~^/doma/([a-z0-9-]+)/$~', $path, $m) && ($h = pn_page_house($m[1])) !== null) return pn_html_response(200, $h);
+    if ($path === '/soglasie/' || $path === '/soglasie')                     // согласие на обработку ПДн — отдельный документ (152-ФЗ)
+        return pn_html_response(200, pn_subpage(200, 'soglasie', [], ['title' => 'Согласие на обработку персональных данных | Платформа недвижимости',
+            'description' => 'Согласие на обработку персональных данных «Платформы недвижимости».', 'path' => 'soglasie/'], [], 1));
     if ($path === '/privacy/' || $path === '/privacy')
         return pn_html_response(200, pn_subpage(200, 'privacy', [], ['title' => 'Политика обработки персональных данных | Платформа недвижимости',
             'description' => 'Политика обработки персональных данных «Платформы недвижимости».', 'path' => 'privacy/'], [], 1));

@@ -4,7 +4,7 @@ $lv = [
     ['Комфорт', 'Самый частый выбор: качественные материалы и продуманные детали.', ['Всё из базового', 'Инженерная доска или кварцвинил', 'Плитка на кухне и в санузле', 'Скрытые инсталляции, тёплый пол', 'Ровные потолки и встроенный свет']],
     ['Премиум', 'Дизайн-проект и материалы премиум-класса.', ['Дизайн-проект и визуализации', 'Премиальные материалы и сантехника', 'Сложные потолки и сценарии света', 'Столярка и встроенная мебель', 'Авторский надзор']],
 ]; ?>
-<section class="sx-hero" style="--sxp:50% 60%"><img class="sx-bg" src="assets/img/ba_after.jpg" srcset="assets/img/ba_after-1280.jpg 1280w, assets/img/ba_after-1920.jpg 1920w, assets/img/ba_after.jpg 2880w" sizes="100vw" alt="" fetchpriority="high" decoding="async"><div class="sx-in">
+<section class="sx-hero" style="--sxp:50% 60%"><img class="sx-bg" src="assets/img/ba_after-1600.webp" srcset="assets/img/ba_after-960.webp 960w, assets/img/ba_after-1600.webp 1600w, assets/img/ba_after-1920.webp 1920w, assets/img/ba_after.jpg 2880w" sizes="100vw" alt="" fetchpriority="high" decoding="async"><div class="sx-in">
 <nav class="pg-bc" aria-label="Навигация"><a href="./">Главная</a> · <span>Ремонт</span></nav>
 <div class="ct-head">
   <h1>Ремонт квартир под ключ<i class="ct-dot" aria-hidden="true"></i></h1>
@@ -42,8 +42,8 @@ $lv = [
 
 <section class="sv-sec"><h2 class="sv-h">До и после</h2>
   <div class="sv-cur" data-cur style="--p:50%">
-    <img src="assets/img/ba_after.jpg" alt="Та же квартира после ремонта" loading="lazy">
-    <img class="sv-cur-b" src="assets/img/ba_before.jpg" alt="Квартира до ремонта" loading="lazy">
+    <img <?= pn_img_attrs('ba_after', '(min-width: 1100px) 60vw, 100vw') ?> alt="Та же квартира после ремонта" loading="lazy">
+    <img class="sv-cur-b" <?= pn_img_attrs('ba_before', '(min-width: 1100px) 60vw, 100vw') ?> alt="Квартира до ремонта" loading="lazy">
     <span class="sv-cur-t sv-cur-tb">До</span><span class="sv-cur-t sv-cur-ta">После</span>
     <span class="sv-cur-h" aria-hidden="true"><i></i></span>
     <input type="range" min="0" max="100" value="50" aria-label="Шторка: слева — до ремонта, справа — после">

@@ -12,7 +12,7 @@ t = s.replace('</head>', HIDE + '</head>').replace('</body>', f'<script>setTimeo
 pages = {'_blk.html': t, '_blkm.html': '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}iframe{border:0;width:390px;height:1700px}</style></head><body><iframe src="_blk.html"></iframe></body></html>'}
 for n, c in pages.items():
     open(os.path.join(SITE, n), 'w', encoding='utf8').write(c)
-C = r'C:\Users\MSI\AppData\Local\Google\Chrome\Application\chrome.exe'
+C = next((p for p in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Users\MSI\AppData\Local\Google\Chrome\Application\chrome.exe') if __import__('os').path.exists(p)), r'C:\Program Files\Google\Chrome\Application\chrome.exe')   # Chrome — в Program Files или в профиле пользователя
 for n, size, png in (('_blk.html', '1440,1400', ID + '.png'), ('_blk.html', '1920,1080', ID + '_w.png'), ('_blkm.html', '600,1700', ID + '_m.png')):
     subprocess.run([C, '--headless=new', '--disable-gpu', '--user-data-dir=' + os.environ['TEMP'] + r'\pn_chrome_test', '--hide-scrollbars',
                     '--allow-file-access-from-files', '--virtual-time-budget=5000', f'--window-size={size}', '--screenshot=' + os.path.join(OUT, png),

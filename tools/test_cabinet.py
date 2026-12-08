@@ -20,7 +20,7 @@ $$('.snav [data-go=chat]')[0].click();$('#cin').value='Когда следующ
 $$('[data-obj=reno]')[0].click();R.push('reno='+$('#tName').textContent+' view='+$('.view.on').dataset.v);
 }catch(x){R.push('ERR '+x.message)}setTimeout(()=>{R.push('reply='+($$('.m').slice(-1)[0]||{}).textContent);R.push('errors='+__e.join(';'));document.body.setAttribute('data-r',R.join(' || '))},1200)},500)</script>'''
 open(out, 'w', encoding='utf8').write(s.replace('<head>', '<head>' + pre).replace('</body>', test + '</body>'))
-C = r'C:\Users\MSI\AppData\Local\Google\Chrome\Application\chrome.exe'
+C = next((p for p in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Users\MSI\AppData\Local\Google\Chrome\Application\chrome.exe') if __import__('os').path.exists(p)), r'C:\Program Files\Google\Chrome\Application\chrome.exe')   # Chrome — в Program Files или в профиле пользователя
 d = subprocess.run([C, '--headless=new', '--disable-gpu', '--user-data-dir=' + os.environ['TEMP'] + r'\pn_chrome_test', '--allow-file-access-from-files',
                     '--virtual-time-budget=6000', '--dump-dom', 'file:///' + out.replace('\\', '/')], capture_output=True, encoding='utf8').stdout
 os.remove(out)

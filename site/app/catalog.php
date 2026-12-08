@@ -49,7 +49,7 @@ function pn_catalog_pages(): array {
 function pn_complexes_full(): array {
     $o = [];
     foreach (pn_db()->query('select c.*, d.name as developer from complexes c left join developers d on d.id = c.developer_id order by c.name')->fetchAll() as $c) {
-        $o[$c['name']] = ['name' => $c['name'], 'slug' => $c['slug'], 'path' => pn_zhk_path($c['slug']), 'district' => $c['district'], 'address' => $c['address'],
+        $o[$c['name']] = ['id' => (int) $c['id'], 'nearby' => $c['nearby'] ?? null, 'name' => $c['name'], 'slug' => $c['slug'], 'path' => pn_zhk_path($c['slug']), 'district' => $c['district'], 'address' => $c['address'],
             'description' => $c['description'] ?? '', 'checks' => json_decode($c['checks'] ?: '[]', true) ?: [], 'photos' => json_decode($c['photos'] ?: '[]', true) ?: [],
             'lat' => $c['lat'] === null ? null : (float) $c['lat'], 'lng' => $c['lng'] === null ? null : (float) $c['lng'], 'developer' => $c['developer']];
     }
@@ -75,14 +75,32 @@ function pn_ct_price(string $v): ?float {
     if ($v === '' || !is_numeric($v)) return null;
     return (float) $v < 1000 ? (float) $v * 1e6 : (float) $v;
 }
-// Фильтр каталога: pmin, pmax, amin, d (район, slug), z (ЖК, slug), fin, ready, r (комнаты «0,2,4», 4 — 4+), t (new|sec), q (текст: ЖК, район, адрес).
+// «Что рядом» квартиры — по её ЖК (app/nearby.php): метры до метро и до школы или null (нет ЖК или данных). Для фильтров и data-* карточки.
+function pn_apt_near(array $a, array $cx): array {
+    static $memo = [];
+    $nb = (string) ($cx[$a['complex'] ?? '']['nearby'] ?? '');
+    if (!isset($memo[$nb])) { $j = json_decode($nb, true) ?: []; $memo[$nb] = ['metro' => isset($j['metro']['m']) ? (int) $j['metro']['m'] : null, 'school' => isset($j['school']['m']) ? (int) $j['school']['m'] : null]; }
+    return $memo[$nb];
+}
+const PN_CT_METRO = 1000; const PN_CT_SCHOOL = 500;
+// Фильтр каталога: pmin, pmax, amin, d (район, slug), z (ЖК, slug), fin, ready, r (комнаты «0,2,4», 4 — 4+), t (new|sec), q (текст: ЖК, район, адрес),
+// metro (до метро ≤ 1 км), school (школа ≤ 500 м), fl (nf — не первый, nl — не последний, nfnl — оба), due (ГГГГ — сдан или сдача до конца года).
 function pn_ct_filter(array $apts, array $q, array $cx): array {
     $pmin = pn_ct_price((string) ($q['pmin'] ?? '')); $pmax = pn_ct_price((string) ($q['pmax'] ?? ''));
     $amin = is_numeric($a = str_replace(',', '.', (string) ($q['amin'] ?? ''))) ? (float) $a : null;
     $d = (string) ($q['d'] ?? ''); $z = (string) ($q['z'] ?? ''); $t = (string) ($q['t'] ?? ''); $text = mb_strtolower(trim((string) ($q['q'] ?? '')));
     $rooms = array_map('intval', array_filter(explode(',', (string) ($q['r'] ?? '')), fn($x) => $x !== '' && ctype_digit($x)));
     $zname = null; if ($z !== '') foreach ($cx as $c) if ($c['slug'] === $z) $zname = $c['name'];
-    return array_values(array_filter($apts, function ($a) use ($pmin, $pmax, $amin, $d, $z, $zname, $t, $text, $rooms, $q) {
+    $fl = (string) ($q['fl'] ?? ''); $due = ctype_digit((string) ($q['due'] ?? '')) ? (int) $q['due'] : 0;
+    return array_values(array_filter($apts, function ($a) use ($pmin, $pmax, $amin, $d, $z, $zname, $t, $text, $rooms, $q, $cx, $fl, $due) {
+        if (!empty($q['metro']) || !empty($q['school'])) {
+            $n = pn_apt_near($a, $cx);
+            if (!empty($q['metro']) && ($n['metro'] === null || $n['metro'] > PN_CT_METRO)) return false;
+            if (!empty($q['school']) && ($n['school'] === null || $n['school'] > PN_CT_SCHOOL)) return false;
+        }
+        if (($fl === 'nf' || $fl === 'nfnl') && (int) $a['floor'] <= 1) return false;
+        if (($fl === 'nl' || $fl === 'nfnl') && (int) $a['floors'] > 0 && (int) $a['floor'] >= (int) $a['floors']) return false;   // этажность неизвестна — не прячем
+        if ($due && $a['market'] !== 'secondary' && (int) $a['due'] !== 0 && (int) $a['due'] > $due * 100 + 12) return false;
         if ($pmin && $a['price'] < $pmin || $pmax && $a['price'] > $pmax || $amin && $a['area'] < $amin) return false;
         if ($d !== '' && pn_slug((string) $a['district']) !== $d) return false;
         if ($z !== '' && $a['complex'] !== $zname) return false;
@@ -90,21 +108,32 @@ function pn_ct_filter(array $apts, array $q, array $cx): array {
         if (!empty($q['ready']) && !($a['market'] === 'secondary' || (int) $a['due'] === 0)) return false;
         if ($t === 'new' && $a['market'] !== 'new' || $t === 'sec' && $a['market'] !== 'secondary') return false;
         if ($rooms && !in_array(min(4, (int) $a['rooms']), $rooms, true)) return false;
-        return $text === '' || str_contains(mb_strtolower($a['complex'] . ' ' . $a['district'] . ' ' . $a['address']), $text);
+        return $text === '' || str_contains(mb_strtolower((string) pn_plain($a['complex'] . ' ' . $a['district'] . ' ' . $a['address'])), (string) pn_plain($text));
     }));
 }
 function pn_ct_sort(array $apts, string $sort): array {
     $ppm = fn($a) => $a['price'] / max(1, $a['area']);
     $cmp = match ($sort) {
         'p' => fn($a, $b) => $a['price'] <=> $b['price'], '-p' => fn($a, $b) => $b['price'] <=> $a['price'],
-        'ppm' => fn($a, $b) => $ppm($a) <=> $ppm($b), '-a' => fn($a, $b) => $b['area'] <=> $a['area'], default => null };
+        'ppm' => fn($a, $b) => $ppm($a) <=> $ppm($b), '-a' => fn($a, $b) => $b['area'] <=> $a['area'], 'new' => fn($a, $b) => (int) $b['id'] <=> (int) $a['id'], default => null };
     if ($cmp) usort($apts, $cmp);
     return $apts;
+}
+// Выбор нескольких вариантов комнат в фильтрах (шторка приложения): не на подборках по комнатам и только если вариантов больше одного.
+function pn_ct_rooms_ui(string $group, array $apts): array {
+    if ($group === 'rooms') return [];
+    $have = array_values(array_unique(array_map(fn($a) => min(4, (int) $a['rooms']), $apts)));
+    sort($have);
+    return count($have) > 1 ? $have : [];
 }
 function pn_ct_query(string $query): array { parse_str($query, $q); return array_map(fn($v) => is_array($v) ? '' : (string) $v, $q); }
 // Список для шаблона: до PN_CT_SERVER_MIN — все (фильтрует браузер), больше — отфильтрованные на сервере, первые 24.
 function pn_ct_view(array $apts, string $query, array $cx): array {
-    if (count($apts) <= PN_CT_SERVER_MIN) return ['server' => false, 'cards' => $apts, 'total' => count($apts), 'q' => []];
+    if (count($apts) <= PN_CT_SERVER_MIN) {   // всё в странице, цену/площадь/район фильтрует catalog.js; комнаты, тип и поиск из ссылки (главная, приложение) — здесь
+        $q = array_filter(array_intersect_key(pn_ct_query($query), array_flip(['r', 't', 'q'])), fn($v) => is_string($v) && $v !== '');
+        $list = $q ? pn_ct_filter($apts, $q, $cx) : $apts;
+        return ['server' => false, 'cards' => $list, 'total' => count($list), 'q' => $q];
+    }
     $q = pn_ct_query($query); $list = pn_ct_sort(pn_ct_filter($apts, $q, $cx), $q['sort'] ?? '');
     return ['server' => true, 'cards' => array_slice($list, 0, PN_CT_PAGE), 'total' => count($list), 'q' => $q];
 }
@@ -211,7 +240,9 @@ function pn_page_catalog(string $path, string $query = ''): ?string {
     $seo = ['title' => $title, 'description' => $desc, 'path' => $path, 'image' => 'assets/img/' . ($apts[0]['photos'][0] ?? 'ekb_dusk') . '.jpg'];
     $depth = substr_count($path, '/');
     return pn_subpage(200, 'catalog', ['h1' => $h1, 'path' => $path, 'group' => $group, 'apts' => $apts, 'st' => $st, 'crumbs' => $crumbs,
-        'intro' => pn_catalog_intro($what, $st, $zhks), 'nav' => pn_catalog_nav($all, $cx), 'cx' => $cx, 's' => $s, 'view' => pn_ct_view($apts, $query, $cx)],
+        'intro' => pn_catalog_intro($what, $st, $zhks), 'nav' => pn_catalog_nav($all, $cx), 'cx' => $cx, 's' => $s,
+        'view' => pn_ct_view($apts, $query, $cx),
+        'about' => $group === 'district' ? pn_district_html($short) : ''],                       // описание района из админки (app/districts.php)
         $seo, pn_catalog_graph($h1, $path, $apts, $crumbs, $s), $depth, $query !== '');
 }
 

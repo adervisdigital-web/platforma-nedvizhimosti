@@ -1,0 +1,38 @@
+/* Окно «Установить приложение» (dialog#pnInstall.pi, собирает assets/js/pwa.js) — на сайте и в кабинете. Перенесено из site.css,
+   цвета числами: в кабинете нет переменных сайта. iPhone: шаги нарисованы как в Safari (значок «Поделиться», пункт «На экран „Домой“»,
+   переключатель «Открыть как веб-приложение»), внизу — стрелка к панели Safari. */
+.pi{border:0;padding:0;border-radius:26px;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:#fff;color:#161617;
+  box-shadow:0 30px 80px #00000047;font:400 15px/1.5 Manrope,system-ui,sans-serif}
+.pi::backdrop{background:#0E0E0F8c}
+.pi-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 20px 4px 24px}.pi-h h3{margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em}
+.pi-x{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:#F4F2EE;font-size:24px;line-height:1;cursor:pointer;color:inherit}
+.pi-s{margin:10px 0 0;padding:0 24px;list-style:none;counter-reset:pi;display:grid;gap:14px}
+.pi-s li{counter-increment:pi;display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start;font-size:16px;line-height:1.4}
+.pi-s li::before{content:counter(pi);width:30px;height:30px;border-radius:50%;background:#F5553C;color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.pi-s svg{width:20px;height:20px;vertical-align:-4px;margin:0 2px}
+.pi-n{margin:16px 24px 20px;padding-top:14px;border-top:1px solid #E2DED7;color:#6B675F;font-size:14px;line-height:1.45}
+.pi-lead{margin:8px 24px 0;font-size:16px;line-height:1.45}
+/* кусочки интерфейса Safari: кнопка, строка меню, переключатель — чтобы узнать их на экране */
+.pi-key{display:inline-grid;place-items:center;width:34px;height:34px;margin:-6px 2px 0;border-radius:10px;background:#F2F2F7;color:#007AFF;vertical-align:middle}
+.pi-key svg{width:20px;height:20px;margin:0;vertical-align:0}
+.pi-key b{font:700 15px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em;color:#007AFF}
+.pi-tip{display:block;margin-top:6px;font-size:14px;color:#6B675F;line-height:1.45}
+.pi-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding:11px 14px;border-radius:12px;background:#F2F2F7;
+  color:#000;font:400 16px/1.25 -apple-system,system-ui,sans-serif}
+.pi-row svg{width:24px;height:24px;margin:0;flex:none;color:#000}
+.pi-tog{width:51px;height:31px;border-radius:16px;background:#34C759;position:relative;flex:none}
+.pi-tog::after{content:'';position:absolute;top:2px;right:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.pi-done{display:flex;align-items:center;gap:12px;margin:16px 24px 0;font-size:15px;line-height:1.4}
+.pi-done img{width:44px;height:44px;border-radius:11px;flex:none}
+.pi-copy{margin:16px 24px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pi-copy button{min-height:46px;padding:0 20px;border:0;border-radius:999px;background:#D83C24;color:#fff;font:700 15px Manrope,system-ui,sans-serif;cursor:pointer}
+.pi-copy [role=status]{font-size:14px;color:#2E7D32}
+.pi-copy [role=status][hidden]{display:none}
+.pi-copy input{width:100%;min-height:44px;padding:0 12px;border:1.5px solid #E2DED7;border-radius:12px;font:500 16px Manrope,system-ui,sans-serif}
+/* стрелка к панели Safari (она под страницей, внизу экрана) — только на телефоне */
+.pi-arrow{display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 0 10px;color:#6B675F;font-size:13px}
+.pi-arrow i{width:14px;height:14px;border:solid #F5553C;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);animation:pi-bob 1.1s ease-in-out infinite}
+@keyframes pi-bob{50%{translate:0 7px}}
+@media(prefers-reduced-motion:reduce){.pi-arrow i{animation:none}}
+@media(max-width:800px){.pi{margin:auto auto 0;width:100%;max-width:100%;border-radius:26px 26px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+@media(min-width:801px){.pi-arrow{display:none}}

@@ -1,7 +1,8 @@
 <?php
 // Разбор и проверка полей форм админки.
 // Типы полей: text, textarea, int, number, select, bool, lines (список строк), paras (абзацы через пустую строку),
-// pairs (строки «подпись | фото»), photos (список фото из виджета + загрузки), photo (одно фото), secret (пустое — не менять).
+// pairs (строки «подпись | фото»), photos (список фото из виджета + загрузки), photo (одно фото), secret (пустое — не менять),
+// file (один файл, например выгрузка квартир: 'store' — функция сохранения, 'path' — путь к сохранённому для показа).
 
 // «58,4» → 58.4, «9 450 000 ₽» → 9450000.0, «» или мусор → null.
 function forms_number(?string $raw): ?float {
@@ -59,6 +60,16 @@ function forms_parse(array $fields, array $post, array $files = [], array $old =
                 if ($data[$name] !== '' && !preg_match('~^https?://[^\s/$.?#][^\s]*$~i', $data[$name])) $err[$name] = "«{$label}»: ссылка должна начинаться с http:// или https://";
                 break;
             case 'secret': $data[$name] = trim((string) $raw) === '' ? ($old[$name] ?? '') : trim((string) $raw); break;
+            // один файл (не фото): новый — сохраняется функцией $f['store'] (возвращает имя), галочка «убрать» — пусто, иначе прежний
+            case 'file':
+                $data[$name] = !empty($post[$name . '_del']) ? null : ($old[$name] ?? null);
+                $up = $files[$name] ?? null; $e = is_array($up) && !is_array($up['error'] ?? null) ? (int) ($up['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
+                if ($e === UPLOAD_ERR_NO_FILE) break;
+                if ($e === UPLOAD_ERR_INI_SIZE || $e === UPLOAD_ERR_FORM_SIZE) { $err[$name] = 'Файл больше, чем разрешает сервер (' . pn_ini_mb('upload_max_filesize') . ' МБ)'; break; }
+                if ($e !== UPLOAD_ERR_OK) { $err[$name] = 'Файл не загрузился — попробуйте ещё раз'; break; }
+                try { $data[$name] = ($f['store'])((string) $up['tmp_name'], (string) $up['name']); }
+                catch (InvalidArgumentException $x) { $err[$name] = "«{$label}»: " . $x->getMessage(); }
+                break;
             default: $data[$name] = trim((string) $raw);
         }
         $empty = $data[$name] === null || $data[$name] === '' || $data[$name] === [];
@@ -72,7 +83,7 @@ function forms_apartment(array $post, array $files = []): array {
     $d = &$r['data']; $e = &$r['errors'];
     if (($d['market'] ?? '') === 'new' && empty($d['complex_id'])) $e['complex_id'] = 'Выберите ЖК';
     if (($d['market'] ?? '') === 'secondary' && empty($d['address'])) $e['address'] = 'Для вторички укажите адрес';
-    if (!isset($e['floor'], $e['floors']) && $d['floor'] !== null && $d['floors'] !== null && $d['floor'] > $d['floors']) $e['floor'] = 'Этаж больше, чем этажей в доме';
+    if (!isset($e['floor'], $e['floors']) && $d['floor'] !== null && $d['floors'] !== null && $d['floors'] > 0 && $d['floor'] > $d['floors']) $e['floor'] = 'Этаж больше, чем этажей в доме';
     if (!empty($d['published']) && !$d['photos']) $e['photos'] = 'Чтобы опубликовать, добавьте хотя бы одно фото';
     $d['finish_label'] = ($d['finish'] ?? 'with') === 'without' ? 'Без отделки' : ($d['finish_label'] ?: 'С отделкой');
     $d['discount_pct'] = (int) ($d['discount_pct'] ?? 0);

@@ -3,7 +3,7 @@
 Анимации идут в реальном времени (в отличие от --virtual-time-budget, где CSS-анимации застывают)."""
 import base64, json, os, random, socket, struct, subprocess, time, urllib.request
 
-CHROME = r'C:\Users\MSI\AppData\Local\Google\Chrome\Application\chrome.exe'
+CHROME = next((p for p in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Users\MSI\AppData\Local\Google\Chrome\Application\chrome.exe') if __import__('os').path.exists(p)), r'C:\Program Files\Google\Chrome\Application\chrome.exe')   # Chrome — в Program Files или в профиле пользователя
 
 
 class WS:
@@ -65,6 +65,8 @@ class Browser:
         while True:
             m = json.loads(self.ws.recv())
             if m.get('method') == 'Inspector.detached': raise ConnectionError('detached')
+            if 'method' in m and m['method'].startswith(('ServiceWorker.', 'Runtime.exception', 'Log.')):   # события — для разбора (b.events)
+                ev = self.__dict__.setdefault('events', []); ev.append(m); del ev[:-500]
             if m.get('id') == mid:
                 if 'error' in m: raise RuntimeError(f"{method}: {m['error']}")
                 return m.get('result', {})

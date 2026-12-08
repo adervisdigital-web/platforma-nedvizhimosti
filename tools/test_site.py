@@ -39,7 +39,7 @@ pe('pointerdown',.2);pe('pointermove',.8);pe('pointerup',.8);R.push('baDrag='+Ma
 R.push('cmpCnt='+$('#cmpCnt').textContent+' fav='+$('#favCnt').textContent+' cats='+$$('[data-c]').map(e=>e.textContent).join('/'));
 }catch(x){R.push('ERR '+x.message)}R.push('errors='+__e.join(';'));document.body.setAttribute('data-r',R.join(' || '))},600)</script>'''
 open(out, 'w', encoding='utf8').write(s.replace('<head>', '<head>' + pre).replace('</body>', test + '</body>'))
-C = r'C:\Users\MSI\AppData\Local\Google\Chrome\Application\chrome.exe'
+C = next((p for p in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Users\MSI\AppData\Local\Google\Chrome\Application\chrome.exe') if __import__('os').path.exists(p)), r'C:\Program Files\Google\Chrome\Application\chrome.exe')   # Chrome — в Program Files или в профиле пользователя
 d = subprocess.run([C, '--headless=new', '--disable-gpu', '--user-data-dir=' + os.environ['TEMP'] + r'\pn_chrome_test', '--allow-file-access-from-files',
                     '--virtual-time-budget=5000', '--dump-dom', 'file:///' + out.replace('\\', '/')], capture_output=True, encoding='utf8').stdout
 os.remove(out)

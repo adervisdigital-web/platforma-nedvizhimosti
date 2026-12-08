@@ -6,8 +6,8 @@ let zi = 0, zt = [], zPause = false;
 function zShow(i) {
   zt.forEach(clearTimeout); zt = []; zi = (i + ZKS.length) % ZKS.length; const z = ZKS[zi];
   $('#cvName').textContent = z.z; $('#cvSub').textContent = `${z.d} · новостройка`;
-  $('#cvList').innerHTML = ZCHK.map(c => `<li><svg><use href="#check"/></svg>${c}</li>`).join('');
-  $('#cvDots').innerHTML = ZKS.map((_, k) => `<button type="button" aria-label="${ZKS[k].z}" aria-current="${k === zi}"></button>`).join('');
+  $('#cvList').innerHTML = ZCHK.map(c => `<li><svg><use href="#check"/></svg>${esc(c)}</li>`).join('');
+  $('#cvDots').innerHTML = ZKS.map((_, k) => `<button type="button" aria-label="${esc(ZKS[k].z)}" aria-current="${k === zi}"></button>`).join('');
   $$('#cvDots button').forEach((b, k) => b.addEventListener('click', () => zShow(k)));
   const st = $('#cvSt'), go = $('#cvGo'); st.textContent = 'Проверяем'; st.classList.remove('ok'); go.classList.remove('on');
   go.textContent = `${z.n} ${plural(z.n, 'квартира', 'квартиры', 'квартир')} в этом ЖК`;

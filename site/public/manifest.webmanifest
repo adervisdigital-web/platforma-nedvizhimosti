@@ -1,0 +1,97 @@
+{
+  "id": "/kabinet/",
+  "name": "Платформа недвижимости",
+  "short_name": "Платформа",
+  "description": "Проверенные квартиры и дома в Екатеринбурге: каталог, ипотека, избранное, записи на просмотр и ход сделки — с уведомлениями.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "/kabinet/?src=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone"
+  ],
+  "background_color": "#0E0E0F",
+  "theme_color": "#0E0E0F",
+  "categories": [
+    "business",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/assets/icons/screens/home.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Главная: поиск, подборки и выгодные предложения"
+    },
+    {
+      "src": "/assets/icons/screens/catalog.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Каталог квартир с фильтрами"
+    },
+    {
+      "src": "/assets/icons/screens/apartment.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Квартира: фото, цена, ипотека и запись на просмотр"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Избранное",
+      "short_name": "Избранное",
+      "description": "Сохранённые квартиры",
+      "url": "/kabinet/izbrannoe/?src=pwa",
+      "icons": [
+        {
+          "src": "/assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Записи",
+      "short_name": "Записи",
+      "description": "Записи на просмотр и заявки",
+      "url": "/kabinet/zapisi/?src=pwa",
+      "icons": [
+        {
+          "src": "/assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

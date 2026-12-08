@@ -2,7 +2,7 @@
 $price0 = 7000000;
 $rate0 = $progs[0]['rate'] ?? 6;
 $banks = ['Сбер', 'ВТБ', 'Альфа-Банк', 'ДОМ.РФ', 'Россельхозбанк', 'УБРиР']; ?>
-<section class="sx-hero" style="--sxp:50% 45%"><img class="sx-bg" src="assets/img/ekb_city.jpg" srcset="assets/img/ekb_city-1280.jpg 1280w, assets/img/ekb_city-1920.jpg 1920w, assets/img/ekb_city.jpg 2880w" sizes="100vw" alt="" fetchpriority="high" decoding="async"><div class="sx-in">
+<section class="sx-hero" style="--sxp:50% 45%"><img class="sx-bg" src="assets/img/ekb_city-1600.webp" srcset="assets/img/ekb_city-960.webp 960w, assets/img/ekb_city-1600.webp 1600w, assets/img/ekb_city-1920.webp 1920w, assets/img/ekb_city.jpg 2880w" sizes="100vw" alt="" fetchpriority="high" decoding="async"><div class="sx-in">
 <nav class="pg-bc" aria-label="Навигация"><a href="./">Главная</a> · <span>Ипотека</span></nav>
 <div class="ct-head">
   <h1>Ипотека на квартиру в Екатеринбурге<i class="ct-dot" aria-hidden="true"></i></h1>

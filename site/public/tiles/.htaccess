@@ -1,0 +1,5 @@
+# Кэш плиток карты (app/tiles.php): файлы отдаёт веб-сервер, браузер хранит неделю; список файлов не показывать
+Options -Indexes
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=604800"
+</IfModule>

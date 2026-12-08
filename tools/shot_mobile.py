@@ -7,7 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.abspath(sys.argv[3]) if len(sys.argv) > 3 else os.path.join(ROOT, '08_Сайт_пример')   # 3-й аргумент — папка сайта
 OUT = sys.argv[1]
 PAGE = sys.argv[2] if len(sys.argv) > 2 else 'index.html'
-C = r'C:\Users\MSI\AppData\Local\Google\Chrome\Application\chrome.exe'
+C = next((p for p in (r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Users\MSI\AppData\Local\Google\Chrome\Application\chrome.exe') if __import__('os').path.exists(p)), r'C:\Program Files\Google\Chrome\Application\chrome.exe')   # Chrome — в Program Files или в профиле пользователя
 STEP, H = 6000, 32000
 parts = []
 for k in range(H // STEP):

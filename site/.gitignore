@@ -7,3 +7,8 @@ tests/_tmp/
 public/assets/js/app.js
 data/*.sqlite.bak*
 !public/uploads/.htaccess
+# кэш плиток карты (app/tiles.php) — создаётся на сервере
+public/tiles/*
+!public/tiles/.htaccess
+# журнал ошибок сервера (app/errors.php)
+data/errors.log*

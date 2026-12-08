@@ -6,7 +6,9 @@ function pn_api(string $path, string $method = 'GET', array $post = []): array {
     $src = fn() => pn_db_source();
     if ($path === 'lead') {
         if ($method !== 'POST') return [405, $j(['error' => 'method'])];
-        $r = lead_accept($post, pn_ip(), pn_now());
+        $c = ClientAuth::current();                                       // вошёл в кабинет и телефон его — заявка появится в кабинете
+        $cid = $c && phone_norm((string) ($post['phone'] ?? '')) === $c['phone'] ? (int) $c['id'] : null;
+        $r = lead_accept($post, pn_ip(), pn_now(), $cid);
         return [$r['ok'] ? 200 : ($r['error'] === 'rate' ? 429 : 400), $j($r)];
     }
     parse_str((string) ($GLOBALS['PN_QUERY'] ?? ''), $q);

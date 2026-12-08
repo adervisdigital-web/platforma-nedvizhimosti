@@ -374,7 +374,7 @@ $('#leadForm').addEventListener('submit', e => {
 // меню: подсветка раздела
 const navA = $$('nav.main a');
 const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) navA.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), {rootMargin: '-40% 0px -55% 0px'});
-navA.forEach(a => { const t = $(a.getAttribute('href')); if (t) spy.observe(t); });
+navA.forEach(a => { const h = a.getAttribute('href'); const t = h.startsWith('#') && h.length > 1 ? $(h) : null; if (t) spy.observe(t); });   // «Кабинет» ведёт на страницу кабинета, а не к разделу
 
 // отзывы: стрелки
 $$('.arr button').forEach(b => b.addEventListener('click', () => { const rv = $('.rv'); rv.scrollBy({left: +b.dataset.d * ($('.rc').offsetWidth + 14), behavior: reduce ? 'auto' : 'smooth'}); }));
@@ -509,7 +509,7 @@ function booking(kind, subj, place) {
         PN.send({kind: 'viewing', want: kind, object_ref: subj, slot: `${d0.getFullYear()}-${p2(d0.getMonth() + 1)}-${p2(d0.getDate())} ${slot}`, phone: ip.value}, () => {
       const d = days[day], [hh, mm] = slot.split(':'), st = new Date(d.getFullYear(), d.getMonth(), d.getDate(), +hh, +mm), en = new Date(st.getTime() + 36e5);
       const f = x => x.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-      const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Platforma//RU', 'BEGIN:VEVENT', `UID:${Date.now()}@p.forma196.ru`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(st)}`, `DTEND:${f(en)}`,
+      const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Platforma//RU', 'BEGIN:VEVENT', `UID:${Date.now()}@${location.hostname || 'platforma'}`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(st)}`, `DTEND:${f(en)}`,
         `SUMMARY:${kind} — Платформа недвижимости`, `DESCRIPTION:${subj}. Телефон менеджера +7 965 500-29-18`, `LOCATION:${place}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
       const url = URL.createObjectURL(new Blob([ics], {type: 'text/calendar'}));
       $('#dlgT').textContent = 'Записали';

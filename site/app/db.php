@@ -9,12 +9,22 @@ function pn_db(): PDO {
     }
     $db = new PDO($dsn, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     if (str_starts_with($dsn, 'sqlite:')) {
+        $db->exec('PRAGMA busy_timeout=5000');                                 // первой командой: иначе journal_mode при занятой базе — сразу ошибка
         $db->exec('PRAGMA journal_mode=WAL');
         $db->exec('PRAGMA foreign_keys=ON');
-        $db->exec('PRAGMA busy_timeout=5000');
+        // pn_lower(): регистр для поиска по-русски — встроенные LIKE и lower() в SQLite понимают только латиницу («академ» не находил «Академический»)
+        $lower = fn($s) => $s === null ? null : mb_strtolower((string) $s);
+        if ($db instanceof \Pdo\Sqlite) $db->createFunction('pn_lower', $lower, 1, \Pdo\Sqlite::DETERMINISTIC);   // PHP 8.4+ (PDO::connect)
+        else $db->sqliteCreateFunction('pn_lower', $lower, 1, PDO::SQLITE_DETERMINISTIC);
     }
     return $GLOBALS['PN_DB'] = $db;
 }
+
+// Одна строка (pn_row) или одно значение (pn_val) — и запрос сразу закрыт. Незакрытый запрос после fetch()/fetchColumn() держит
+// «снимок» базы (WAL): если другой запрос успел записать, наша следующая запись падает с «database is locked» сразу, без busy_timeout
+// (SQLITE_BUSY_SNAPSHOT). На сервере так падал вход в кабинет: приложение подгружает несколько экранов параллельно (tests/zapis_posle_chteniya_test.php).
+function pn_row(PDOStatement $st): array|false { $r = $st->fetch(); $st->closeCursor(); return $r; }
+function pn_val(PDOStatement $st): mixed { $v = $st->fetchColumn(); $st->closeCursor(); return $v; }
 
 // Применяет app/migrations/*.sql, которых ещё нет в таблице migrations. Возвращает число применённых.
 function pn_migrate(PDO $db): int {

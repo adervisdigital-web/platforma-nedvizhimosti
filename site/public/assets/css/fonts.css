@@ -1,0 +1,3 @@
+/* Manrope (OFL) — свой файл вместо Google Fonts: без внешнего запроса и без передачи IP посетителя за рубеж (152-ФЗ).
+   Один вариативный файл 200–800 (кириллица, латиница, ₽, №, кавычки, тире, стрелки) — site/tools/make_font.py. */
+@font-face{font-family:Manrope;src:url(../fonts/manrope.woff) format('woff');font-weight:200 800;font-style:normal;font-display:swap}

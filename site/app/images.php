@@ -68,5 +68,16 @@ function pn_img_attrs(string $name, string $sizes = '100vw'): string {
         return 'src="uploads/' . pn_e($img['w960']) . '" srcset="' . pn_e(pn_srcset($img)) . '" sizes="' . pn_e($sizes) . '"';
     }
     if (preg_match('~^[a-z0-9/_-]+\.svg$~', $name)) return 'src="assets/img/' . pn_e($name) . '"';   // схемы планировок из seed
+    if (pn_static_webp($name)) {                                   // фото прототипа: копии WebP 480/960/1600 (site/tools/make_webp.py) вместо полного JPG
+        $u = fn(int $w) => 'assets/img/' . pn_e($name) . "-$w.webp";
+        $big = is_file(pn_config()['root'] . '/public/assets/img/' . $name . '-1920.webp') ? ', ' . $u(1920) . ' 1920w' : '';   // широкие фото (до/после) — и 1920
+        return 'src="' . $u(960) . '" srcset="' . $u(480) . ' 480w, ' . $u(960) . ' 960w, ' . $u(1600) . ' 1600w' . $big . '" sizes="' . pn_e($sizes) . '"';
+    }
     return 'src="assets/img/' . pn_e($name) . '.jpg"';
+}
+// Есть ли у фото прототипа копии WebP (make_webp.py делает их для каждого JPG в assets/img). Ответ кэшируется на запрос.
+function pn_static_webp(string $name): bool {
+    static $memo = [];
+    if (!preg_match('~^[a-z0-9/_-]+$~', $name)) return false;
+    return $memo[$name] ??= is_file(pn_config()['root'] . '/public/assets/img/' . $name . '-960.webp');
 }

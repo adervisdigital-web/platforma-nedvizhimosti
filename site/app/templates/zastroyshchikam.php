@@ -2,7 +2,7 @@
 $terms = trim((string) ($s['dev_terms'] ?? '')) !== '' ? pn_e((string) $s['dev_terms']) : '<span class="pt-ph">[МОДЕЛЬ ОПЛАТЫ]</span>';
 $hours = pn_e(($s['hours_from'] ?? '9:00') . '–' . ($s['hours_to'] ?? '21:00'));
 $lead = 'data-lead="quiz" data-title="Обсудим сотрудничество" data-want="Застройщик: отдел продаж на аутсорсинге" data-ref="zastroyshchikam/"'; ?>
-<section class="sx-hero" style="--sxp:30% 60%"><img class="sx-bg" src="assets/img/ekb_dusk.jpg" srcset="assets/img/ekb_dusk-1280.jpg 1280w, assets/img/ekb_dusk-1920.jpg 1920w, assets/img/ekb_dusk.jpg 2880w" sizes="100vw" alt="" fetchpriority="high" decoding="async"><div class="sx-in">
+<section class="sx-hero" style="--sxp:30% 60%"><img class="sx-bg" src="assets/img/ekb_dusk-1600.webp" srcset="assets/img/ekb_dusk-960.webp 960w, assets/img/ekb_dusk-1600.webp 1600w, assets/img/ekb_dusk-1920.webp 1920w, assets/img/ekb_dusk.jpg 2880w" sizes="100vw" alt="" fetchpriority="high" decoding="async"><div class="sx-in">
 <nav class="pg-bc" aria-label="Навигация"><a href="./">Главная</a> · <span>Застройщикам</span></nav>
 <div class="ct-head">
   <h1>Отдел продаж на аутсорсинге<i class="ct-dot" aria-hidden="true"></i></h1>

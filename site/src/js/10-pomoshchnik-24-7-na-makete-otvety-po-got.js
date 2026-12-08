@@ -8,12 +8,14 @@ function ask(q) {
   const hit = FAQ.find(([re]) => re.test(q));
   setTimeout(() => { t.className = ''; t.innerHTML = hit ? hit[1] : 'Передам вопрос менеджеру — он свяжется с вами. Оставьте телефон в <a href="#lead" data-lead="quiz" data-title="Перезвоним" data-want="Вопрос из чата">форме</a> или позвоните: <a href="tel:+79655002918">+7 965 500-29-18</a>.'; log.scrollTop = log.scrollHeight; }, reduce ? 0 : 700);
 }
-$('#chatQ').innerHTML = QUICK.map(q => `<button type="button">${q}</button>`).join('');
+$('#chatQ').innerHTML = QUICK.map(q => `<button type="button">${esc(q)}</button>`).join('');
 $$('#chatQ button').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
 $('#chatForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#chatIn').value.trim(); if (v) { ask(v); $('#chatIn').value = ''; } });
-let greeted = false;
+let greeted = false, chatFrom = null;
 function openChat(o) {
+  if (o && $('#chat').hidden) chatFrom = document.activeElement;              // закрыли — фокус туда, откуда открыли (клавиатура, диктор)
   $('#chat').hidden = !o; $('#chatFab').hidden = o; $('#chatFab').setAttribute('aria-expanded', o);
+  if (!o) { const t = chatFrom && chatFrom.isConnected && chatFrom !== document.body && chatFrom.getClientRects().length ? chatFrom : $('#chatFab'); chatFrom = null; t && t.focus({ preventScroll: true }); }
   if (o && !greeted) { say('Здравствуйте! Я помощник Платформы и отвечаю круглосуточно. Спросите про квартиры, ипотеку, ремонт или дома.'); greeted = true; }
   if (o && matchMedia('(hover:hover)').matches) $('#chatIn').focus();
   const mob = innerWidth <= 800; document.documentElement.classList.toggle('chat-lock', o && mob); if (o && mob) fitChat();

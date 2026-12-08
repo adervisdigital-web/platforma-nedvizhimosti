@@ -11,6 +11,8 @@ pn_t('build: витрина для GitHub Pages', function () {
     pn_ok(str_contains($idx, '"demo":true'), 'demo в данных');
     pn_ok(is_file("$out/assets/js/app.js") && is_file("$out/assets/js/data.js") && is_file("$out/assets/css/site.css"), 'ассеты');
     pn_ok(is_file("$out/api/items.json"), 'api/items.json');
+    pn_ok(is_file("$out/kabinet.html") && !is_dir("$out/kabinet"), 'в витрине — демо-кабинет, настоящего нет');
+    pn_ok(str_contains($idx, 'href="kabinet.html"') && !str_contains($idx, 'href="kabinet/"'), 'ссылки витрины ведут на демо');
     $bad = [];
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($out, FilesystemIterator::SKIP_DOTS));
     foreach ($it as $f) {

@@ -12,7 +12,7 @@ function itemsEnsure(ids, done) {
 }
 const catalogUrl = q => 'kvartiry/' + (q && q.toString() ? '?' + q : '');
 const head = it => `${it.r ? it.r + '-комн. квартира' : 'Студия'} · ${it.s.toLocaleString('ru-RU')} м²`;
-const title = it => `${it.r ? it.r + '-комн. квартира' : 'Студия'}, ${it.s.toLocaleString('ru-RU')} м², ${it.fl}/${it.fls} этаж`;
+const title = it => `${it.r ? it.r + '-комн. квартира' : 'Студия'}, ${it.s.toLocaleString('ru-RU')} м², ${it.fls ? it.fl + '/' + it.fls : it.fl} этаж`;
 const FILTERS = {
   best: ['Самые выгодные', it => it.disc || it.special],
   done: ['Сданные дома', it => it.t === 'new' && !it.due],

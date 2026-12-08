@@ -10,8 +10,12 @@ if (!$post && str_contains($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) 
     $post = json_decode($raw, true) ?: [];
 }
 $reqPath = '/' . ltrim(rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'), '/');
-$https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
-[$code, $headers, $body] = pn_route($_SERVER['REQUEST_METHOD'] ?? 'GET', $_SERVER['REQUEST_URI'] ?? '/', $post, $_FILES);
+$https = pn_https();
+try { [$code, $headers, $body] = pn_route($_SERVER['REQUEST_METHOD'] ?? 'GET', $_SERVER['REQUEST_URI'] ?? '/', $post, $_FILES); }
+catch (Throwable $e) {                                                           // необработанная ошибка: в журнал data/errors.log (app/errors.php)
+    pn_log_error($e, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), (string) ($_SERVER['REQUEST_URI'] ?? '/'));
+    [$code, $headers, $body] = [500, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-store'], 'Ошибка на сервере — попробуйте ещё раз через минуту'];
+}
 http_response_code($code);
 foreach (array_replace(pn_security_headers($reqPath, $https), $headers) as $k => $v) header("$k: $v");   // заголовки маршрута важнее общих
 echo $body;

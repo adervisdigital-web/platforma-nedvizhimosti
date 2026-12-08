@@ -6,7 +6,7 @@ function mapRender(list) {
   if (!lmap) {
     $('.map').classList.add('live'); $('.map').insertAdjacentHTML('afterbegin', '<div id="lmap"></div>');
     lmap = L.map('lmap', {scrollWheelZoom: false, zoomControl: false}).setView([56.84, 60.59], 11);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '© участники OpenStreetMap'}).addTo(lmap);
+    PN.tiles(lmap);                                                            // плитки через наш сервер (data.js)
     L.control.zoom({position: 'bottomright', zoomInTitle: 'Приблизить', zoomOutTitle: 'Отдалить'}).addTo(lmap);
     lmap.attributionControl.setPrefix(false);
     layer = L.layerGroup().addTo(lmap);
@@ -25,7 +25,7 @@ const store = {get(k) { try { return JSON.parse(localStorage.getItem(k) || '[]')
 const fav = new Set(store.get('pn_fav')), cmp = new Set(store.get('pn_cmp'));
 let shown = ITEMS, filtered = false, expanded = false;
 const SORT = {best: (a, b) => (b.disc + (b.special ? 5 : 0)) - (a.disc + (a.special ? 5 : 0)) || a.ppm - b.ppm, cheap: (a, b) => a.p - b.p, due: (a, b) => a.due - b.due || a.p - b.p};
-const tagOf = it => it.special ? 'Спецпредложение застройщика' : it.disc ? `Ниже рынка на ${it.disc} %` : it.bundle ? 'Квартира + ремонт' : '';
+const tagOf = it => it.special ? 'Спецпредложение застройщика' : it.disc ? `Ниже рынка на ${it.disc} %` : it.was > it.p ? `Подешевела на ${(it.was - it.p).toLocaleString('ru-RU')} ₽` : it.bundle ? 'Квартира + ремонт' : '';
 const progOf = it => PN.mort.def(it.t === 'new');                         // новостройка — семейная (1 ребёнок), вторичка — рыночная
 const rateOf = it => PN.mort.terms(progOf(it)).rate;
 const payOf = it => PN.mort.pay(it.p, 20, 30, progOf(it)).pay;           // взнос 20 %, 30 лет, сверх лимита — рыночная
@@ -33,11 +33,11 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 function cardHTML(it) {
   const tg = tagOf(it), r = rateOf(it);
   return `<article class="card" data-i="${it.id}">
-  <div class="gal"><img src="${PN.img(it.img)}" alt="${title(it)}" loading="lazy">${tg ? `<span class="tag">${tg}</span>` : ''}
+  <div class="gal"><img src="${esc(PN.img(it.img))}" alt="${esc(title(it))}" loading="lazy">${tg ? `<span class="tag">${tg}</span>` : ''}
     <div class="acts"><button class="ib cmp" aria-pressed="${cmp.has(it.id)}" aria-label="Сравнить"><svg class="ico"><use href="#cmp"/></svg></button><button class="ib fav" aria-pressed="${fav.has(it.id)}" aria-label="В избранное"><svg class="ico"><use href="#heart"/></svg></button></div></div>
-  <div class="mid"><button class="t qv" data-i="${it.id}">${head(it)}</button><div class="a">${it.fl}/${it.fls} этаж · ${it.zk} · ${it.d}</div>
+  <div class="mid"><button class="t qv" data-i="${it.id}">${head(it)}</button><div class="a">${it.fls ? it.fl + '/' + it.fls : it.fl} этаж · ${esc(it.zk)} · ${esc(it.d)}</div>
     <button class="vbtn" aria-expanded="false"><i></i>${it.t === 'sec' ? 'Сделка проверена юристом' : 'Застройщик проверен'}<span class="vpop" role="tooltip"><b>Что мы проверили</b>${CHECKS[it.t === 'sec' ? 'sec' : 'dev'].slice(0, 4).map(c => `<span>${c[0]}</span>`).join('')}</span></button>
-    <div class="line">${it.st} · ${it.fin.toLowerCase()}</div>
+    <div class="line">${esc(it.st)} · ${esc(it.fin.toLowerCase())}</div>
     ${it.fin === 'Без отделки' ? `<a class="rx" href="#ba">+ наш ремонт под ключ — от ${fmtM(it.s * 20000)}</a>` : ''}
     <div class="tags">${[it.t === 'new' ? 'Новостройка' : 'Вторичка', it.t === 'new' ? 'Семейная ипотека' : 'Чистая сделка'].map(t => `<span>${t}</span>`).join('')}</div></div>
   <div class="rcol"><div class="price">${it.p.toLocaleString('ru-RU')} ₽</div><div class="ppm">${it.ppm.toLocaleString('ru-RU')} ₽ за м²</div>

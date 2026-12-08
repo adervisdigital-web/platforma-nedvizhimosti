@@ -1,0 +1,7 @@
+# Bubblewrap создаёт здесь Android-проект и сборки — всё воспроизводится из twa-manifest.json.
+# В git: README.md, make_twa_manifest.py, .gitignore и twa-manifest.json (когда появятся окончательный домен и пакет).
+*
+!.gitignore
+!README.md
+!make_twa_manifest.py
+!twa-manifest.json

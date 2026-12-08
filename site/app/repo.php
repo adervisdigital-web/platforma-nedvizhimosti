@@ -9,7 +9,7 @@ final class Repo {
         return array_map([self::class, 'apt'], pn_db()->query($sql)->fetchAll());
     }
     public static function apartment(string $slug): ?array {
-        $st = pn_db()->prepare('select a.*, c.name as complex, coalesce(a.district, c.district) as district, c.checks as complex_checks, c.slug as complex_slug,
+        $st = pn_db()->prepare('select a.*, c.name as complex, coalesce(a.district, c.district) as district, c.checks as complex_checks, c.slug as complex_slug, c.nearby as complex_nearby,
             coalesce(a.lat, c.lat) as glat, coalesce(a.lng, c.lng) as glng, d.name as developer
             from apartments a left join complexes c on c.id = a.complex_id left join developers d on d.id = c.developer_id where a.slug = ? and a.published = 1');
         $st->execute([$slug]);
@@ -18,6 +18,8 @@ final class Repo {
         $a = self::apt($r);
         $a['complex_checks'] = self::dec($r['complex_checks']) ?? [];
         $a['complex_slug'] = $r['complex_slug'];
+        $a['complex_id'] = $r['complex_id'] === null ? null : (int) $r['complex_id'];
+        $a['complex_nearby'] = $r['complex_nearby'] ?? null;                                       // «что рядом» у ЖК (app/nearby.php)          // ход стройки ЖК (app/progress.php)
         $a['description'] = $r['description'];
         foreach (['living_area', 'kitchen_area', 'ceiling'] as $k) $a[$k] = $r[$k] === null ? null : pn_num($r[$k]);
         foreach (['bathroom', 'balcony', 'view', 'developer'] as $k) $a[$k] = $r[$k];
@@ -54,7 +56,7 @@ final class Repo {
     }
     public static function reviews(): array {
         return array_map(fn($r) => ['name' => $r['name'], 'text' => $r['text'], 'about' => $r['about'], 'tag' => $r['tag'], 'photo' => $r['photo'],
-            'rating' => (int) $r['rating'], 'is_demo' => (int) $r['is_demo'], 'published' => (int) $r['published']],
+            'rating' => (int) $r['rating'], 'is_demo' => (int) $r['is_demo'], 'published' => (int) $r['published'], 'allow_publish' => (int) ($r['allow_publish'] ?? 1)],
             pn_db()->query('select * from reviews order by sort, id')->fetchAll());
     }
     // Все настройки (с секретами) — только для серверного кода. Наружу — через pn_public_settings().

@@ -7,7 +7,7 @@ $photos = array_map(fn($ph, $k) => [pn_img_attrs('houses/' . $ph, '(max-width: 1
 $plans = array_map(fn($pl) => [pn_img_attrs('houses/' . $pl[1], '(max-width: 1000px) 100vw, 62vw'), $pl[0]], $h['plans']);
 $tel = $settings['phone_tel'] ?? '';
 $facts = array_filter([['Площадь', pn_area($area)], ['Этажей', (string) $h['fl']], ['Комнаты', $h['rooms']], ['Потолки', $h['ceil']],
-    ['Тёплый контур', $warm ? 'от ' . pn_rub($warm) . '/м²' : null]], fn($f) => $f[1] !== null && $f[1] !== ''); ?>
+    ['Тёплый контур от', $warm ? str_replace(' ', "\u{00A0}", pn_rub($warm)) . "\u{2060}/м²" : null]], fn($f) => $f[1] !== null && $f[1] !== '');   // «95 000 ₽/м²» одной строкой, не рвётся на «₽/» и «м²» ?>
 <nav class="pg-bc" aria-label="Навигация"><a href="./">Главная</a> · <a href="doma/">Дома</a> · <span><?= pn_e($name) ?></span></nav>
 <div class="ob">
   <div class="ob-main">
@@ -17,19 +17,19 @@ $facts = array_filter([['Площадь', pn_area($area)], ['Этажей', (str
       <?php foreach ($facts as [$k, $v]): ?><div><span><?= $k ?></span><b><?= pn_e($v) ?></b></div><?php endforeach; ?>
     </section>
 
-    <section class="ob-sec" id="about"><h2>О проекте</h2>
+    <section class="ob-sec" id="about" data-pa-row="doc"><h2 data-sum="<?= pn_e($h['motto'] ?? '') ?>">О проекте</h2>
       <?php if ($h['idea']): ?><blockquote class="ob-idea" style="--c:<?= pn_e($h['c']) ?>"><?= pn_e($h['idea']) ?></blockquote><?php endif; ?>
       <div class="ob-txt"><?php foreach ($h['text'] as $p): ?><p><?= pn_e($p) ?></p><?php endforeach; ?></div>
     </section>
 
     <?php if ($h['feats']): ?>
-    <section class="ob-sec" id="feats"><h2>Особенности</h2>
+    <section class="ob-sec" id="feats" data-pa-row="shield"><h2 data-sum="<?= pn_e(implode(', ', array_slice($h['feats'], 0, 2))) ?>">Особенности</h2>
       <ul class="ob-checks"><?php foreach ($h['feats'] as $f): ?><li><i aria-hidden="true"></i><?= pn_e($f) ?></li><?php endforeach; ?></ul>
     </section>
     <?php endif; ?>
 
     <?php if ($plans): ?>
-    <section class="ob-sec" id="plan"><h2>Планировки</h2>
+    <section class="ob-sec" id="plan" data-pa-row="plan"><h2 data-sum="<?= count($plans) ?> <?= pn_ru_plural(count($plans), 'схема', 'схемы', 'схем') ?> по этажам">Планировки</h2>
       <div class="ob-plangrid"><?php foreach ($plans as $k => [$attrs, $cap]): ?>
         <figure><button type="button" class="ob-planbig" data-plan="<?= $k ?>" aria-label="Открыть «<?= pn_e($cap) ?>» крупно"><img <?= $attrs ?> alt="Планировка: <?= pn_e($cap) ?>" loading="lazy"><span>Открыть крупно</span></button><figcaption><?= pn_e($cap) ?></figcaption></figure>
       <?php endforeach; ?></div>
@@ -37,7 +37,7 @@ $facts = array_filter([['Площадь', pn_area($area)], ['Этажей', (str
     <?php endif; ?>
 
     <?php if ($price): ?>
-    <section class="ob-sec ob-calc" id="inst" data-inst data-price="<?= $price ?>"><h2>Рассрочка 0 %</h2>
+    <section class="ob-sec ob-calc" id="inst" data-inst data-price="<?= $price ?>" data-pa-row="pct"><h2 data-sum="Взнос 30 %, остальное — равными платежами до 5 лет">Рассрочка 0 %</h2>
       <div class="ob-calc-in">
         <div class="ob-calc-f">
           <p class="ob-lead">Строим своими бригадами по этапам. Без банка и процентов: взнос 30 % сразу, остаток — равными платежами до 5 лет.</p>
@@ -79,5 +79,5 @@ $facts = array_filter([['Площадь', pn_area($area)], ['Этажей', (str
 </section>
 <?php endif; ?>
 
-<?php if ($price): ?><div class="ob-bar"><div><b>от <?= pn_rub($price) ?></b><span>рассрочка 0 %</span></div><a class="pg-btn red" href="./#house-<?= pn_e($h['id']) ?>" data-lead="quiz" data-title="Обсудим проект" data-want="Проект дома: <?= pn_e($name) ?>" data-ref="doma/<?= pn_e($h['slug']) ?>/">Обсудить</a></div><?php endif; ?>
+<?php if ($price): ?><div class="ob-bar"><div><b>от <?= pn_rub($price) ?></b><span>рассрочка 0 %</span></div><a class="ob-call pa-only" href="tel:<?= pn_e($tel) ?>" aria-label="Позвонить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 3.8h3.6l1.9 4.8-2.4 1.5a11 11 0 0 0 5.6 5.6l1.5-2.4 4.8 1.9v3.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 3.2 6a2 2 0 0 1 2-2.2z"/></svg></a><a class="pg-btn red" href="./#house-<?= pn_e($h['id']) ?>" data-lead="quiz" data-title="Обсудим проект" data-want="Проект дома: <?= pn_e($name) ?>" data-ref="doma/<?= pn_e($h['slug']) ?>/">Обсудить</a></div><?php endif; ?>
 <script src="assets/js/page.js" defer></script>

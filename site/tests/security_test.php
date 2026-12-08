@@ -56,3 +56,40 @@ pn_t('вход со слабым паролем — напоминание в а
     pn_eq(Auth::login('admin', 'admin'), true); pn_eq($_SESSION['weak'], true);
     [, , $b] = pn_route('GET', '/admin/leads'); pn_ok(str_contains($b, 'Пароль ненадёжный'), 'баннер');
 });
+
+// Аудит 2026-12-04, S2: сессия привязана к паролю — сброс пароля и удаление пользователя выкидывают его сразу, а не через 2–12 часов.
+pn_t('сессия админки: сброс пароля или удаление пользователя — выход; своя смена пароля — остаётся в системе', function () {
+    pn_auth_fixture(); pn_eq(Auth::login('mgr', 'пароль-менеджера'), true);
+    $mgr = $_SESSION; pn_ok(!empty($mgr['pw']) && !str_contains(json_encode($mgr), '$2y$'), 'в сессии отпечаток, а не сам хеш');
+    pn_db()->prepare("update users set password_hash = ? where login = 'mgr'")->execute([password_hash('новый-пароль-77', PASSWORD_DEFAULT)]);
+    pn_eq(Auth::user(), null, 'админ сбросил пароль — менеджер вышел');
+    pn_eq($_SESSION, [], 'сессия очищена');
+    pn_eq(Auth::login('mgr', 'новый-пароль-77'), true);
+    pn_db()->exec("delete from users where login = 'mgr'");
+    pn_eq(Auth::user(), null, 'пользователь удалён — вышел');
+    pn_eq($_SESSION, [], 'и сессия очищена (без «пустого» uid)');
+    // своя смена пароля: в системе остаётся
+    pn_auth_fixture(); Auth::login('boss', 'Верный-пароль-1'); $t = csrf_token();
+    [$c] = pn_route('POST', '/admin/password', ['_csrf' => $t, 'old' => 'Верный-пароль-1', 'new' => 'окно-берёза-кран-48', 'new2' => 'окно-берёза-кран-48']);
+    pn_eq($c, 302); pn_ok(Auth::user() !== null, 'после своей смены пароля — в системе');
+    // старая сессия без отпечатка (выложено до исправления) — выход, войти заново
+    pn_auth_fixture(); Auth::login('boss', 'Верный-пароль-1'); unset($_SESSION['pw']);
+    pn_eq(Auth::user(), null, 'сессия без отпечатка — выход');
+});
+pn_t('сессия админки: истёкшая сессия не продлевается запросом', function () {
+    pn_auth_fixture(); $GLOBALS['PN_NOW'] = 3_000_000; Auth::login('mgr', 'пароль-менеджера');
+    pn_db()->exec("delete from users where login = 'mgr'");
+    $seen = $_SESSION['seen']; $GLOBALS['PN_NOW'] += 60;
+    Auth::user(); pn_ok(($_SESSION['seen'] ?? $seen) === $seen, 'seen не обновлён для несуществующего пользователя');
+});
+// Аудит 2026-12-04, S11b: Reg.ru отдаёт PHP через прокси (HTTPS снаружи, внутри — X-Forwarded-Proto): cookie сессии админки — тоже Secure.
+pn_t('HTTPS за прокси: pn_https() видит X-Forwarded-Proto; cookie админки и кабинета берут его', function () {
+    $keep = [$_SERVER['HTTPS'] ?? null, $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null];
+    unset($_SERVER['HTTPS']); $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https'; pn_ok(pn_https(), 'за прокси');
+    unset($_SERVER['HTTP_X_FORWARDED_PROTO']); pn_ok(!pn_https(), 'http');
+    $_SERVER['HTTPS'] = 'on'; pn_ok(pn_https(), 'напрямую');
+    [$h, $x] = $keep; if ($h === null) unset($_SERVER['HTTPS']); else $_SERVER['HTTPS'] = $h; if ($x !== null) $_SERVER['HTTP_X_FORWARDED_PROTO'] = $x;
+    $root = pn_config()['root'];
+    pn_ok(str_contains(file_get_contents($root . '/app/auth.php'), "'secure' => pn_https()"), 'сессия админки');
+    pn_ok(str_contains(file_get_contents($root . '/app/client_auth.php'), "'secure' => pn_https()"), 'cookie кабинета');
+});

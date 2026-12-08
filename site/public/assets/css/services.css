@@ -124,3 +124,5 @@
 .pt-faq details[open] summary::after{background:#0E0E0F}
 .pt-faq p{margin:0 0 18px;color:var(--mut);line-height:1.55}
 .pt-faq a{color:var(--ink);font-weight:600}
+/* телефон: «6–10 млн» и «от 20 %» в три узкие колонки не помещались и переносились — мельче и в одну строку */
+@media(max-width:480px){.ct-fam>div{padding:14px 12px}.ct-fam b{font-size:18px;white-space:nowrap}}

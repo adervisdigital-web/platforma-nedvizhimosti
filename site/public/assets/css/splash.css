@@ -1,0 +1,34 @@
+/* Заставка «П.» (разметка — app/templates/splash.php, поведение — assets/js/splash.js). По умолчанию скрыта: видна только при html.pn-splash —
+   его ставит appmode.js при запуске приложения или splash.js на главной сайта, до первой отрисовки, поэтому на остальных экранах нет даже вспышки.
+   Страховка: если скрипт не загрузился, через 4,2 с заставка уходит сама. Цвета — числами: в кабинете нет переменных site.css. */
+.ldr{display:none;position:fixed;inset:0;z-index:200;background:#0E0E0F;color:#F4F2EE;align-items:center;justify-content:center;
+  transition:transform .8s cubic-bezier(.75,0,.2,1);animation:ldr-safe 0s linear 4.2s forwards}
+html.pn-splash .ldr{display:flex}
+.ldr.out{transform:translateY(-100%)}.ldr.gone{display:none!important}
+@keyframes ldr-safe{to{visibility:hidden;pointer-events:none}}
+.ldr-in{display:flex;align-items:center;gap:26px}
+.ldr-mark{width:96px;height:91px;overflow:visible}
+.ldr-arch{fill:#F4F2EE00;stroke:#F4F2EE;stroke-width:1.2;stroke-dasharray:330;stroke-dashoffset:330;animation:ldraw .9s cubic-bezier(.6,0,.3,1) .1s forwards,lfill .35s ease .95s forwards}
+.ldr-dot{fill:#F5553C;transform-box:fill-box;transform-origin:50% 100%;transform:translateY(-140px) scale(.6);opacity:0;animation:ldrop .7s cubic-bezier(.3,.9,.4,1) 1.05s forwards}
+@keyframes ldraw{to{stroke-dashoffset:0}}@keyframes lfill{to{fill:#F4F2EE;stroke-width:0}}
+@keyframes ldrop{0%{transform:translateY(-140px) scale(.6);opacity:0}55%{transform:translateY(4px) scale(1.15,.82);opacity:1}75%{transform:translateY(-6px) scale(.95,1.05);opacity:1}100%{transform:none;opacity:1}}
+.ldr-word b{display:block;font:300 30px/1 Manrope,system-ui,sans-serif;letter-spacing:.9em;opacity:0;animation:lword .9s cubic-bezier(.2,.7,.2,1) .7s forwards}
+.ldr-word small{display:block;font:400 11px/1 Manrope,system-ui,sans-serif;letter-spacing:.5em;color:#8A867F;margin-top:12px;opacity:0;animation:lfade .6s ease 1.1s forwards}
+@keyframes lword{to{letter-spacing:.42em;opacity:1}}@keyframes lfade{to{opacity:1}}
+.ldr-bar{position:absolute;left:clamp(16px,3.4vw,110px);right:clamp(16px,3.4vw,110px);bottom:clamp(28px,6vh,64px);height:2px;background:#ffffff1a}
+.ldr-bar i{display:block;height:100%;width:0;background:#F5553C;transition:width .3s ease}
+.ldr-pc{position:absolute;right:clamp(16px,3.4vw,110px);bottom:calc(clamp(28px,6vh,64px) + 14px);font:500 13px Manrope,system-ui,sans-serif;color:#8A867F;font-variant-numeric:tabular-nums}
+.ldr-city{position:absolute;left:clamp(16px,3.4vw,110px);bottom:calc(clamp(28px,6vh,64px) + 14px);font:500 13px Manrope,system-ui,sans-serif;color:#8A867F}
+.ldr.quick .ldr-arch{animation-duration:.01s,.01s;animation-delay:0s,0s}.ldr.quick .ldr-dot{animation-duration:.3s;animation-delay:.05s}.ldr.quick .ldr-word b,.ldr.quick .ldr-word small{animation-duration:.2s;animation-delay:0s}
+/* приложение на iPhone: подписи и полоска — над полоской «домой» */
+.pn-app .ldr-bar{bottom:calc(clamp(28px,6vh,64px) + env(safe-area-inset-bottom, 0px))}
+.pn-app .ldr-pc,.pn-app .ldr-city{bottom:calc(clamp(28px,6vh,64px) + 14px + env(safe-area-inset-bottom, 0px))}
+@media(max-width:800px){.ldr-in{flex-direction:column;gap:22px;text-align:center}.ldr-mark{width:72px;height:68px}.ldr-word b{font-size:22px}}
+@media(prefers-reduced-motion:reduce){.ldr{transition:opacity .4s}.ldr.out{transform:none;opacity:0}.ldr-arch{animation:none;fill:#F4F2EE;stroke-width:0}.ldr-dot,.ldr-word b,.ldr-word small{animation:none;opacity:1;transform:none;letter-spacing:.42em}.ldr-word small{letter-spacing:.5em}}
+/* повторный запуск приложения (appmode.js ставит pn-splash-q, если приложение на этом телефоне уже открывали): та же заставка вдвое быстрее —
+   точка встаёт на 1,05 с, заставка уходит за 0,5 с (splash.js: от 1,1 до 1,6 с на экране) */
+html.pn-splash-q .ldr{transition-duration:.5s}
+html.pn-splash-q .ldr-arch{animation-duration:.5s,.25s;animation-delay:.05s,.5s}
+html.pn-splash-q .ldr-dot{animation-duration:.5s;animation-delay:.55s}
+html.pn-splash-q .ldr-word b{animation-duration:.5s;animation-delay:.3s}
+html.pn-splash-q .ldr-word small{animation-duration:.35s;animation-delay:.5s}

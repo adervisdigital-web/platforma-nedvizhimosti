@@ -34,3 +34,8 @@
 .lq-ok .pg-btn{justify-self:start}
 @media(prefers-reduced-motion:reduce){.lq[open]{animation:none}}
 .lq-ok[hidden],.lq-when[hidden],.lq-what[hidden]{display:none}
+
+/* Запись на просмотр: дата и время суток (кабинет, 2026-12-02) */
+.lq [hidden] { display: none !important; }
+.lq-date { display: block; margin-top: 8px; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; color: inherit; background: #fff; border: 1px solid #E2DED7; border-radius: 12px; }
+.lq-part { margin-top: 8px; }

@@ -2,7 +2,10 @@
 каталог, квартира, ЖК, дома, ремонт, ипотека, риелторам, застройщикам, 404, политика; админка (заявки, настройки, выгрузка фида).
 ЗАПУСКАТЬ ТОЛЬКО НА КОПИИ БАЗЫ: отправляет заявки и меняет настройки. Пример:
   копия базы + обёртка роутера с $GLOBALS['PN_DSN'] → php -S 127.0.0.1:8092 -t site/public <обёртка>;
-  фид для выгрузки: py -3 -m http.server 8093 в папке с feed.xml (site/tests/fixtures/feed_ekb.xml);
+  копию сначала обновить до последней миграции (pn_migrate) и выключить каналы доставки (tg_token, smtp_host, mail_to, crm_*);
+  фид для выгрузки: py -3 -m http.server 8093 в папке с feed.xml (site/tests/fixtures/feed_ekb.xml); в обёртке роутера
+  $GLOBALS['PN_FETCH_ALLOW'] = ['127.0.0.1'] — иначе сайт откажется качать с внутреннего адреса (защита от SSRF);
+  плитки карты (/tiles/…) в обёртке — заглушкой 1×1 PNG: однопоточный php -S, качая их у OSM, не отвечает на остальное (проверка «падает»);
   py -3 -X utf8 tools/qa_site.py <папка для отчёта> [http://127.0.0.1:8092/]
 Лимит заявок — 5 в час с одного IP: на одной копии базы запускать один раз."""
 import sys, time, json
@@ -32,9 +35,12 @@ try:
     go('?shot', 4)
     btns = E("[...document.querySelectorAll('main [href*=\"#lead\"], .sec [href*=\"#lead\"], footer [href*=\"#lead\"]')].map(a=>(a.textContent.trim()||'?')+(a.hasAttribute('data-lead')?'':' [БЕЗ ОКНА]')).join(' | ')")
     ok('главная: все кнопки к заявке открывают окно', '[БЕЗ ОКНА]' not in btns, btns)
-    for sel, name in [('#calc [data-lead]', 'ипотека'), ('#ba [data-lead]', 'ремонт'), ('#houses .cout [data-lead]', 'дом'), ('[data-pack]', 'один менеджер'), ('#cab [data-lead]', 'кабинет'), ('footer [data-lead]', 'подвал «Связаться»')]:
+    for sel, name in [('#calc [data-lead]', 'ипотека'), ('#ba [data-lead]', 'ремонт'), ('#houses .cout [data-lead]', 'дом'), ('[data-pack]', 'один менеджер'), ('footer [data-lead]', 'подвал «Связаться»')]:
         r = lq_open(sel)
         ok(f'главная: окно «{name}»', bool(r), json.dumps(r, ensure_ascii=False)[:230] if r else 'не открылось'); lq_close()
+    E("document.querySelector('#cab').scrollIntoView()"); time.sleep(2)
+    cabb = E("({a:[...document.querySelectorAll('#cab a')].map(a => new URL(a.href).pathname), f:document.querySelectorAll('#cab iframe').length, i:[...document.querySelectorAll('#cab .vp img')].map(i => i.naturalWidth)})")
+    ok('главная: блок «Кабинет» — гостю вход /kabinet/vhod/, снимки вместо демо', '/kabinet/vhod/' in cabb['a'] and cabb['f'] == 0 and len(cabb['i']) == 2 and all(cabb['i']), json.dumps(cabb, ensure_ascii=False))
     r = lq_open('#calc [data-lead]')
     ok('главная: к заявке по ипотеке приложен расчёт', r and 'стоимость квартиры' in r['w'] and 'итог' in r['w'], r and r['w'])
     time.sleep(2.5); s = lq_submit(); ok('главная: заявка по ипотеке отправлена', s['ok'], json.dumps(s, ensure_ascii=False)[:200]); lq_close()
@@ -106,6 +112,14 @@ try:
     go('zastroyshchikam/'); r = lq_open('.sv-band [data-lead]'); ok('застройщикам: окно', bool(r)); lq_close(); errs('застройщикам')
     go('net-takoy-stranicy/'); ok('404 для несуществующей', '404' in (E("document.body.innerText") or ''));
     go('privacy/'); ok('политика ПДн открывается', 'персональных' in (E("document.body.innerText") or ''))
+    # ---------------- личный кабинет (вход с сайта; весь путь клиента — tools/test_cabinet_live.py)
+    go('?shot', 3)
+    cab = E("[...document.querySelectorAll('a')].filter(a => /Кабинет/.test(a.textContent)).map(a => new URL(a.href).pathname)")
+    ok('шапка и подвал: «Кабинет» гостю ведёт на вход /kabinet/vhod/', bool(cab) and all(p == '/kabinet/vhod/' for p in cab), json.dumps(cab, ensure_ascii=False))
+    go('kabinet/', 2); ok('кабинет без входа → «Главная» приложения с поиском квартир', E("location.pathname") == '/kabinet/' and E("!!document.querySelector('[data-kb-gsearch]')") is True, E("location.pathname")); errs('главная гостя')
+    go('kabinet/vhod/', 2); errs('вход в кабинет')
+    ok('вход: поле телефона и согласие', E("!!document.querySelector('[data-kb-login] [name=phone]') && !!document.querySelector('[data-kb-login] [name=consent]')") is True)
+    ok('PWA: манифест в корне подключён', E("(document.querySelector('link[rel=manifest]') || {}).href || ''").endswith('/manifest.webmanifest'))
 
     # ---------------- админка
     go('admin/login', 2)
@@ -115,10 +129,10 @@ try:
     ok('админка: заявки дошли (ипотека, риелтор)', 'Ипотека: подобрать программу' in txt and 'Риелтор' in txt, '')
     ok('админка: к заявке приложен расчёт', 'итог' in txt or 'платёж' in txt)
     go('admin/settings', 2)
-    E("(()=>{const i=document.querySelector('[name=realtor_fee]'); i.value='50 % комиссии застройщика'; document.querySelector('form.ad-form').submit();})()"); time.sleep(2)
+    E("(()=>{const i=document.querySelector('[name=realtor_fee]'); i.value='50 % комиссии застройщика'; document.querySelector('form.cp-form').submit();})()"); time.sleep(2)
     go('rieltoram/'); ok('настройки → «Риелторам»: вознаграждение подставилось', '50 % комиссии застройщика' in E("document.body.innerText"))
     go('admin/feeds/new', 2)
-    E("(()=>{const f=document.querySelector('form.ad-form'); f.name.value='Тестовый фид'; f.url.value='http://127.0.0.1:8093/feed.xml'; f.only_verified.checked=false; f.submit();})()"); time.sleep(2)
+    E("(()=>{const f=document.querySelector('form.cp-form'); f.name.value='Тестовый фид'; f.url.value='http://127.0.0.1:8093/feed.xml'; f.only_verified.checked=false; f.submit();})()"); time.sleep(2)
     loc = E("location.pathname"); ok('выгрузка создана', loc.startswith('/admin/feeds/') and loc != '/admin/feeds/new', loc)
     E("[...document.querySelectorAll('form')].find(f=>f.querySelector('[name=do][value=run]')).submit()"); time.sleep(4)
     flash = E("document.body.innerText.slice(0,1200)")
