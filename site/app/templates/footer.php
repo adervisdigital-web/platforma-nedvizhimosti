@@ -9,6 +9,6 @@
     <div><h4>Делаем сами</h4><a href="remont/">Ремонт</a><a href="doma/">Дома</a><a href="<?= pn_cab_href() ?>">Личный кабинет</a></div>
     <div><h4>Компания</h4><a href="rieltoram/">Риелторам</a><a href="zastroyshchikam/">Застройщикам</a><?php if (pn_articles_published() > 0): ?><a href="stati/">Статьи</a><?php endif; ?><a href="#how">Как мы проверяем</a><a href="#rev">Отзывы</a><a href="./#lead" data-lead="quiz" data-title="Связаться с нами" data-want="Связаться: вопрос с сайта">Связаться</a><?= pn_msgr_link('tg') ?><?= pn_msgr_link('max') ?></div>
   </div>
-  <div class="fbot"><span><?= pn_e($op['name']) ?> · ИНН <?= pn_e($op['inn']) ?> · ОГРНИП <?= pn_e($op['ogrnip']) ?></span><a class="fpriv" href="privacy/">Политика обработки персональных данных</a><a class="fpriv" href="soglasie/">Согласие на обработку персональных данных</a><?php if (pn_config()['demo'] || !empty($fs['demo_data'])): ?><span>Пример сайта. Объекты, цены и названия ЖК — демо-данные, отзывы — демо.</span><?php endif ?></div>
+  <div class="fbot"><span><?= pn_e($op['name']) ?> · ИНН <?= pn_e($op['inn']) ?> · ОГРНИП <?= pn_e($op['ogrnip']) ?></span><a class="fpriv" href="privacy/">Политика обработки персональных данных</a><a class="fpriv" href="soglasie/">Согласие на обработку персональных данных</a><?php if (pn_config()['demo'] || !empty($fs['demo_data'])): ?><span>Пример сайта. Квартиры, цены и названия ЖК — демо-данные, отзывы — демо. Проекты домов — настоящие.</span><?php endif ?></div>
 </div></footer>
 
