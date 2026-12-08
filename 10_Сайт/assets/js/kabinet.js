@@ -44,6 +44,11 @@
     } catch (x) {}
   };
 
+  // Копии экранов для работы без сети (сервис-воркер, pn-pages) — личные: при выходе и удалении аккаунта стираем.
+  const dropPages = async () => { try { if (window.caches) await caches.delete('pn-pages'); } catch (x) {} };
+  // Экран входа: сессия кончилась или выход был на другом устройстве — личные копии кабинета на этом телефоне больше не нужны.
+  if (location.pathname === '/kabinet/vhod/' && window.caches) caches.open('pn-pages').then(c => c.keys().then(ks =>
+    Promise.all(ks.filter(r => new URL(r.url).pathname.startsWith('/kabinet/')).map(r => c.delete(r))))).catch(() => {});
   // Выход (во всех разделах кабинета).
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-kb-logout]');
@@ -51,7 +56,8 @@
     b.disabled = true;
     await dropPush();
     await api('logout', {method: 'POST', body: {all: b.dataset.kbLogout === 'all' ? 1 : 0}});
-    try { localStorage.removeItem('pn_fav'); localStorage.removeItem('pn_fav_merged'); } catch (x) {}   // общий телефон: избранное не перейдёт следующему
+    try { localStorage.removeItem('pn_fav'); localStorage.removeItem('pn_fav_merged'); localStorage.removeItem('pn_hfav'); localStorage.removeItem('pn_hfav_merged'); } catch (x) {}   // общий телефон: избранное не перейдёт следующему
+    await dropPages();
     location.href = '/kabinet/vhod/';
   });
 
@@ -67,6 +73,136 @@
     if (card) card.remove();
     if (!document.querySelector('[data-kb-fav]')) location.reload();          // список опустел — показать подсказку
   });
+  // Чат с менеджером (/kabinet/chat/, app/chat.php): отправка; ответы — опросом раз в 8 с, пока страница на экране (и сразу при возвращении).
+  const chat = $('[data-kb-chat]');
+  if (chat) {
+    const list = $('[data-kb-chat-l]', chat), form = $('[data-kb-chat-f]', chat), er = $('.kb-err', form), empty = $('[data-kb-chat-empty]', chat);
+    const seen = new Set([...list.children].map(li => +li.dataset.id));
+    let last = +(chat.dataset.last || 0), busy = false;
+    const add = m => {
+      if (seen.has(m.id)) return;
+      seen.add(m.id); last = Math.max(last, m.id);
+      const li = document.createElement('li');
+      li.className = 'kb-msg' + (m.author === 'client' ? ' kb-msg-me' : ''); li.dataset.id = m.id;
+      if (m.author !== 'client') { const w = document.createElement('b'); w.textContent = m.who; li.append(w); }
+      const p = document.createElement('p'); p.textContent = m.text;
+      const t = document.createElement('small'); t.textContent = m.time;
+      li.append(p, t); list.append(li);
+      if (empty) empty.hidden = true;
+    };
+    const down = () => { const l = list.lastElementChild; if (l) l.scrollIntoView({block: 'nearest'}); };
+    const poll = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      const r = await api('chat?after=' + last);
+      busy = false;
+      if (r.ok && r.items.length) { r.items.forEach(add); down(); }
+    };
+    setInterval(poll, 8000);
+    document.addEventListener('visibilitychange', poll);
+    if (list.lastElementChild) list.lastElementChild.scrollIntoView({block: 'end'});
+    const ta = form.elements.text, go = $('button[type=submit]', form);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const v = ta.value.trim();
+      if (!v || go.disabled) return;
+      go.disabled = true; er.hidden = true;
+      const r = await api('chat', {method: 'POST', body: {text: v}});
+      go.disabled = false;
+      if (r.ok) { add(r.item); ta.value = ''; down(); }
+      else { er.textContent = r.message || 'Не получилось — попробуйте ещё раз'; er.hidden = false; }
+    });
+    // На компьютере Enter — отправить, Shift+Enter — новая строка; на телефоне Enter — новая строка.
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); form.requestSubmit(); }
+    });
+  }
+  // Поиск с оповещениями (app/searches.php). Гость нажал в каталоге «Следить за новыми» → вошёл → сохраняем поиск (если нажал не позже часа назад).
+  if (document.body.classList.contains('kb-in')) {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem('pn_watch_pending') || 'null'); localStorage.removeItem('pn_watch_pending'); } catch (x) {}
+    if (p && Date.now() - (+p.t || 0) < 3600e3)
+      api('searches', {method: 'POST', body: {path: String(p.path || ''), query: String(p.query || '')}}).then(r => {
+        if (r.ok && document.querySelector('[data-kb-srch-box]')) location.reload();   // в «Избранном» — показать в списке
+      });
+  }
+  // «Не следить» — удалить поиск; список опустел — показать подсказку.
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-kb-unwatch]');
+    if (!b) return;
+    b.disabled = true;
+    const r = await api('searches/' + b.dataset.kbUnwatch + '/delete', {method: 'POST', body: {}});
+    if (!r.ok) { b.disabled = false; return; }
+    const li = b.closest('[data-kb-srch]');
+    if (li) li.remove();
+    if (!document.querySelector('[data-kb-srch]')) location.reload();
+  });
+  // Гость (приложение до входа): избранное живёт на телефоне (pn_fav), страница получает его в ?ids= (новые — первыми).
+  const favRead = () => { try { const v = JSON.parse(localStorage.getItem('pn_fav') || '[]'); return Array.isArray(v) ? v.map(Number).filter(n => n > 0) : []; } catch (x) { return []; } };
+  // проекты домов — pn_hfav (адреса проектов), в ссылке — h=
+  const hfavRead = () => { try { const v = JSON.parse(localStorage.getItem('pn_hfav') || '[]'); return Array.isArray(v) ? v.filter(s => typeof s === 'string' && /^[a-z0-9-]{1,60}$/.test(s)) : []; } catch (x) { return []; } };
+  const favUrl = (ids, hs = hfavRead().reverse()) => {
+    const q = [ids.length ? 'ids=' + ids.slice(0, 100).join(',') : '', hs.length ? 'h=' + hs.slice(0, 30).join(',') : ''].filter(Boolean).join('&');
+    return '/kabinet/izbrannoe/' + (q ? '?' + q : '');
+  };
+  // Клиент впервые открыл «Избранное» с этого устройства: отмеченное до входа — в аккаунт (на страницах сайта это делает kbsync.js).
+  if (document.body.classList.contains('kb-in') && location.pathname === '/kabinet/izbrannoe/' && (favRead().length || hfavRead().length)) (async () => {
+    const me = await api('me'); if (!me.ok) return;
+    const body = {}, id = String(me.id);
+    if (favRead().length && localStorage.getItem('pn_fav_merged') !== id) body.ids = favRead();
+    if (hfavRead().length && localStorage.getItem('pn_hfav_merged') !== id) body.houses = hfavRead();
+    if (!body.ids && !body.houses) return;
+    const r = await api('favorites/merge', {method: 'POST', body}); if (!r.ok) return;
+    try {
+      if (body.ids) { localStorage.setItem('pn_fav_merged', id); localStorage.setItem('pn_fav', JSON.stringify(r.ids)); }
+      if (body.houses) { localStorage.setItem('pn_hfav_merged', id); localStorage.setItem('pn_hfav', JSON.stringify((r.houses || []).slice().reverse())); }
+    } catch (x) {}
+    location.reload();
+  })();
+  if (!document.body.classList.contains('kb-in') && location.pathname === '/kabinet/izbrannoe/') {
+    const want = favUrl(favRead().reverse());
+    if (want !== location.pathname + location.search) location.replace(want);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-kb-unfav-local]');
+    if (!b) return;
+    const id = +b.dataset.kbUnfavLocal, left = favRead().filter(x => x !== id);
+    try { localStorage.setItem('pn_fav', JSON.stringify(left)); } catch (x) {}
+    b.closest('[data-kb-fav]')?.remove();
+    if (!document.querySelector('[data-kb-fav]')) location.replace(favUrl(left.reverse()));   // блок опустел — заново (заголовки, подсказка)
+    else history.replaceState(null, '', favUrl(left.reverse()));
+  });
+  // Проект дома: «убрать» — у гостя только на телефоне (pn_hfav), у клиента — на сервере и на этом устройстве.
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-kb-unhfav-local], [data-kb-unhfav]');
+    if (!b) return;
+    const local = b.hasAttribute('data-kb-unhfav-local'), slug = local ? b.dataset.kbUnhfavLocal : b.dataset.kbUnhfav;
+    let left = hfavRead().filter(x => x !== slug);
+    if (!local) {
+      b.disabled = true;
+      const r = await api('favorites', {method: 'POST', body: {house: slug, on: 0}});
+      if (!r.ok) { b.disabled = false; return; }
+      left = (r.houses || []).slice().reverse();                                  // сервер — новые первыми, на устройстве — по порядку добавления
+    }
+    try { localStorage.setItem('pn_hfav', JSON.stringify(left)); } catch (x) {}
+    b.closest('[data-kb-hfav]')?.remove();
+    const url = local ? favUrl(favRead().reverse(), left.slice().reverse()) : location.pathname;
+    if (!document.querySelector('[data-kb-hfav]')) location.replace(url);
+    else if (local) history.replaceState(null, '', url);
+  });
+  // «Избранное»: карточка «Сравнение», если на этом телефоне есть квартиры в сравнении (pn_cmp — shell.js).
+  const cmpCard = document.querySelector('[data-kb-cmp]');
+  if (cmpCard) {
+    let n = 0; try { const v = JSON.parse(localStorage.getItem('pn_cmp') || '[]'); n = Array.isArray(v) ? v.length : 0; } catch (x) {}
+    const w = n % 10 === 1 && n % 100 !== 11 ? 'квартира' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'квартиры' : 'квартир';
+    if (n) { cmpCard.querySelector('[data-kb-cmp-n]').textContent = ` · ${n} ${w}`; cmpCard.hidden = false; }
+  }
+  // Гостевая Главная: в каталог — без пустых полей (?t=&r=&pmax=); после «назад» поля снова доступны.
+  const gs = $('[data-kb-gsearch]');
+  if (gs) {
+    gs.addEventListener('submit', () => { for (const el of gs.elements) if (el.name && el.value.trim() === '') el.disabled = true; });
+    addEventListener('pageshow', () => { for (const el of gs.elements) el.disabled = false; });
+  }
   // Сделка: подтверждение акта (время записывается на сервере).
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-kb-act]');
@@ -76,6 +212,17 @@
     if (r.ok || r.error === 'already') location.reload();
     else { b.disabled = false; alert(r.message || 'Не получилось — попробуйте ещё раз'); }
   });
+  // Отзыв по завершённой сделке (/kabinet/sdelka/<id>/otzyv/, app/reviews.php).
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('[data-kb-review]'); if (!f) return;
+    e.preventDefault();
+    const er = f.querySelector('.kb-err'), b = f.querySelector('button[type=submit]');
+    b.disabled = true; er.hidden = true;
+    const r = await api('deals/' + f.dataset.kbReview + '/review', {method: 'POST', body: {
+      rating: +((f.querySelector('[name=rating]:checked') || {}).value || 0), text: f.elements.text.value, name: f.elements.name.value, publish: f.elements.publish.checked ? 1 : 0}});
+    if (r.ok || r.error === 'already') { location.reload(); return; }
+    b.disabled = false; er.textContent = r.message || 'Не получилось — попробуйте ещё раз'; er.hidden = false;
+  });
   // Записи: отмена будущей записи.
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-kb-cancel]');
@@ -84,13 +231,54 @@
     const r = await api('viewings/' + b.dataset.kbCancel + '/cancel', {method: 'POST', body: {}});
     if (r.ok) location.reload(); else b.disabled = false;
   });
+  // «Главная» приложения: «Вы смотрели» — квартиры, открытые на этом устройстве (pn_seen пишет page.js), карточки — с сервера (pn_kb_seen_part).
+  const seenSec = $('[data-kb-seen]');
+  if (seenSec) {
+    let ids = [];
+    try { ids = (JSON.parse(localStorage.getItem('pn_seen') || '[]') || []).map(Number).filter(i => i > 0).slice(0, 8); } catch (x) { /* без хранилища — без ленты */ }
+    if (ids.length) fetch('/kabinet/smotreli/?ids=' + ids.join(','), {credentials: 'same-origin'}).then(r => (r.ok ? r.text() : '')).then(h => {
+      if (!h.trim()) return;
+      $('[data-kb-seen-l]', seenSec).innerHTML = h; seenSec.hidden = false;                // разметка — с сервера, уже экранирована
+    }).catch(() => {});
+  }
+  // Записи: «Перенести» — день и время суток словами; точное время менеджер подтверждает заново.
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-kb-move]');
+    if (b) {
+      const f = $('[data-kb-move-f="' + b.dataset.kbMove + '"]'); if (!f) return;
+      f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden));
+      if (!f.hidden) { const c = $('[role=radio]', f); if (c) c.focus(); }
+      return;
+    }
+    const x = e.target.closest('[data-kb-move-x]');
+    if (x) { const f = x.closest('[data-kb-move-f]'); f.hidden = true; const t = $('[data-kb-move="' + f.dataset.kbMoveF + '"]'); if (t) { t.setAttribute('aria-expanded', 'false'); t.focus(); } return; }
+    const r = e.target.closest('[data-kb-move-f] [role=radio]');
+    if (r) {
+      const g = r.parentElement, f = r.closest('[data-kb-move-f]');
+      g.querySelectorAll('[role=radio]').forEach(o => o.setAttribute('aria-checked', String(o === r)));
+      if (r.hasAttribute('data-day')) { const d = $('.kb-move-date', f); d.hidden = r.textContent !== 'Другой день'; if (!d.hidden) { d.min = new Date().toISOString().slice(0, 10); d.focus(); } }
+    }
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('[data-kb-move-f]'); if (!f) return;
+    e.preventDefault();
+    const er = $('.kb-err', f), go = $('button[type=submit]', f);
+    const day = ($('[data-day][aria-checked="true"]', f) || {}).textContent || '', part = ($('[data-part][aria-checked="true"]', f) || {}).textContent || '';
+    const dv = $('.kb-move-date', f).value;
+    const d = day === 'Другой день' ? (dv ? dv.split('-').reverse().slice(0, 2).join('.') : '') : day;
+    if (!d) { er.textContent = 'Выберите день'; er.hidden = false; $('[data-day]', f).focus(); return; }
+    go.disabled = true; er.hidden = true;
+    const r = await api('viewings/' + f.dataset.kbMoveF + '/move', {method: 'POST', body: {slot: d + (part ? ', ' + part.toLowerCase() : '')}});
+    if (r.ok) { location.reload(); return; }
+    go.disabled = false; er.textContent = r.message || 'Не получилось — позвоните менеджеру'; er.hidden = false;
+  });
 
   // ---- Приложение на телефон: установка (Android — системное окно, iPhone — подсказка) и push на этом устройстве ----
   const app = $('[data-kb-app]');
   if (app) {
     const P = window.PNPWA || {}, vapid = document.body.dataset.vapid || '';
     const inst = $('[data-kb-install]', app), ios = $('[data-kb-ios]', app), push = $('[data-kb-push]', app), msg = $('[data-kb-push-msg]', app);
-    const standalone = () => native || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;   // в приложении — уже установлено
+    const standalone = () => native || document.documentElement.classList.contains('pn-app') || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;   // в приложении (PWA, TWA, iPhone) — уже установлено
     const sync = () => { app.hidden = [inst, ios, push, msg].every(el => el.hidden); };    // нечего предложить — карточки нет
     const say = t => { msg.textContent = t; msg.hidden = false; sync(); };
     const installable = () => { inst.hidden = standalone() || !(window.PNPWA && window.PNPWA.prompt); sync(); };
@@ -252,8 +440,9 @@
       const r = await api('account/delete', {method: 'POST', body: {}});
       yes.disabled = false;
       if (r.ok && r.result === 'deleted') {
-        try { localStorage.removeItem('pn_fav'); localStorage.removeItem('pn_fav_merged'); } catch (x) {}
+        try { localStorage.removeItem('pn_fav'); localStorage.removeItem('pn_fav_merged'); localStorage.removeItem('pn_hfav'); localStorage.removeItem('pn_hfav_merged'); } catch (x) {}
         await dropPush(false);
+        await dropPages();
         location.href = '/kabinet/vhod/?deleted=1';
         return;
       }
@@ -288,7 +477,13 @@
   phoneI.addEventListener('input', e => { if (!(e.inputType || '').startsWith('delete')) phoneI.value = mask(phoneI.value); });
   phoneI.addEventListener('blur', () => { phoneI.value = mask(phoneI.value); });
 
-  const err = (form, msg) => { const p = $('.kb-err', form); p.textContent = msg || ''; p.hidden = !msg; };
+  // Ошибка: текст (role=alert) + поле помечено aria-invalid и описано этим текстом, фокус — на поле. Без поля фокус остаётся на кнопке:
+  // кнопку на время запроса выключали, и фокус уходил в начало страницы (диктор терял место).
+  const err = (form, msg, field) => {
+    const p = $('.kb-err', form); p.textContent = msg || ''; p.hidden = !msg; if (!p.id) p.id = 'kbErr' + Math.random().toString(36).slice(2, 8);
+    form.querySelectorAll('[aria-invalid]').forEach(x => { x.removeAttribute('aria-invalid'); x.removeAttribute('aria-describedby'); });
+    if (msg && field) { field.setAttribute('aria-invalid', 'true'); field.setAttribute('aria-describedby', p.id); field.focus(); }
+  };
   const status = (text, done) => {
     const s = $('[data-kb-status]');
     s.lastChild.nodeValue = text;
@@ -326,7 +521,8 @@
     const r = await api('login/start', {method: 'POST', body: {phone: phoneI.value, consent: consentI.checked ? 1 : 0}});
     btn.disabled = false;
     if (!r.ok) {
-      err(login, r.message || 'Не получилось — попробуйте ещё раз');
+      const fld = r.error === 'phone' ? phoneI : r.error === 'consent' ? consentI : null;
+      err(login, r.message || 'Не получилось — попробуйте ещё раз', fld); if (!fld) btn.focus();
       if (r.error === 'bot' || r.error === 'rate' || r.error === 'network') help.hidden = false;
       return;
     }
@@ -334,8 +530,7 @@
     $('[data-kb-tglink]').href = r.link;
     login.hidden = true; wait.hidden = false;
     status('Ждём подтверждения…');
-    $('[data-kb-sendcode]').hidden = !r.known;
-    if (r.known) showCode('Можно и по коду: нажмите «Прислать код в Telegram» и введите его здесь.');
+    $('[data-kb-sendcode]').hidden = false;                                    // сервер не говорит, знает ли бот номер: кнопка — всем
     timer = setInterval(poll, POLL);
     helpTimer = setTimeout(() => {                                             // Telegram не открывается — позвонить менеджеру и ввести его код здесь же
       help.hidden = false;
@@ -351,7 +546,7 @@
   });
   login.querySelector('[data-kb-havecode]').addEventListener('click', () => {
     err(login, '');
-    if (!phoneI.value) { err(login, 'Сначала введите номер телефона'); phoneI.focus(); return; }
+    if (!phoneI.value) { err(login, 'Сначала введите номер телефона', phoneI); return; }
     showCode('Введите код, который продиктовал менеджер.');
   });
   $('[data-kb-sendcode]').addEventListener('click', async e => {
@@ -370,6 +565,6 @@
     const r = await api('login/code', {method: 'POST', body: {phone: phoneI.value, code: codeF.elements.code.value, consent: consentI.checked ? 1 : 0}});
     btn.disabled = false;
     if (r.ok) { stop(); go(); }
-    else err(codeF, r.message || 'Не получилось — попробуйте ещё раз');
+    else err(codeF, r.message || 'Не получилось — попробуйте ещё раз', codeF.elements.code);
   });
 })();

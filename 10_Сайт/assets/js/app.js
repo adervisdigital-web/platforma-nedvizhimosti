@@ -1,5 +1,7 @@
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// Экранирование для вставки в разметку: всё, что пришло из базы, фидов и админки (ЖК, район, срок, отделка, поля домов), — только через esc().
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fmtM = n => (n / 1e6).toLocaleString('ru-RU', {maximumFractionDigits: 2}) + ' млн ₽';
 const ann = (P, r) => { const L = P * .8, m = r / 1200; return L * m / (1 - Math.pow(1 + m, -360)); };
 const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
@@ -17,7 +19,7 @@ function itemsEnsure(ids, done) {
 }
 const catalogUrl = q => 'kvartiry/' + (q && q.toString() ? '?' + q : '');
 const head = it => `${it.r ? it.r + '-комн. квартира' : 'Студия'} · ${it.s.toLocaleString('ru-RU')} м²`;
-const title = it => `${it.r ? it.r + '-комн. квартира' : 'Студия'}, ${it.s.toLocaleString('ru-RU')} м², ${it.fl}/${it.fls} этаж`;
+const title = it => `${it.r ? it.r + '-комн. квартира' : 'Студия'}, ${it.s.toLocaleString('ru-RU')} м², ${it.fls ? it.fl + '/' + it.fls : it.fl} этаж`;
 const FILTERS = {
   best: ['Самые выгодные', it => it.disc || it.special],
   done: ['Сданные дома', it => it.t === 'new' && !it.due],
@@ -42,7 +44,7 @@ function mapRender(list) {
   if (!lmap) {
     $('.map').classList.add('live'); $('.map').insertAdjacentHTML('afterbegin', '<div id="lmap"></div>');
     lmap = L.map('lmap', {scrollWheelZoom: false, zoomControl: false}).setView([56.84, 60.59], 11);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '© участники OpenStreetMap'}).addTo(lmap);
+    PN.tiles(lmap);                                                            // плитки через наш сервер (data.js)
     L.control.zoom({position: 'bottomright', zoomInTitle: 'Приблизить', zoomOutTitle: 'Отдалить'}).addTo(lmap);
     lmap.attributionControl.setPrefix(false);
     layer = L.layerGroup().addTo(lmap);
@@ -61,7 +63,7 @@ const store = {get(k) { try { return JSON.parse(localStorage.getItem(k) || '[]')
 const fav = new Set(store.get('pn_fav')), cmp = new Set(store.get('pn_cmp'));
 let shown = ITEMS, filtered = false, expanded = false;
 const SORT = {best: (a, b) => (b.disc + (b.special ? 5 : 0)) - (a.disc + (a.special ? 5 : 0)) || a.ppm - b.ppm, cheap: (a, b) => a.p - b.p, due: (a, b) => a.due - b.due || a.p - b.p};
-const tagOf = it => it.special ? 'Спецпредложение застройщика' : it.disc ? `Ниже рынка на ${it.disc} %` : it.bundle ? 'Квартира + ремонт' : '';
+const tagOf = it => it.special ? 'Спецпредложение застройщика' : it.disc ? `Ниже рынка на ${it.disc} %` : it.was > it.p ? `Подешевела на ${(it.was - it.p).toLocaleString('ru-RU')} ₽` : it.bundle ? 'Квартира + ремонт' : '';
 const progOf = it => PN.mort.def(it.t === 'new');                         // новостройка — семейная (1 ребёнок), вторичка — рыночная
 const rateOf = it => PN.mort.terms(progOf(it)).rate;
 const payOf = it => PN.mort.pay(it.p, 20, 30, progOf(it)).pay;           // взнос 20 %, 30 лет, сверх лимита — рыночная
@@ -69,11 +71,11 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 function cardHTML(it) {
   const tg = tagOf(it), r = rateOf(it);
   return `<article class="card" data-i="${it.id}">
-  <div class="gal"><img src="${PN.img(it.img)}" alt="${title(it)}" loading="lazy">${tg ? `<span class="tag">${tg}</span>` : ''}
+  <div class="gal"><img src="${esc(PN.img(it.img))}" alt="${esc(title(it))}" loading="lazy">${tg ? `<span class="tag">${tg}</span>` : ''}
     <div class="acts"><button class="ib cmp" aria-pressed="${cmp.has(it.id)}" aria-label="Сравнить"><svg class="ico"><use href="#cmp"/></svg></button><button class="ib fav" aria-pressed="${fav.has(it.id)}" aria-label="В избранное"><svg class="ico"><use href="#heart"/></svg></button></div></div>
-  <div class="mid"><button class="t qv" data-i="${it.id}">${head(it)}</button><div class="a">${it.fl}/${it.fls} этаж · ${it.zk} · ${it.d}</div>
+  <div class="mid"><button class="t qv" data-i="${it.id}">${head(it)}</button><div class="a">${it.fls ? it.fl + '/' + it.fls : it.fl} этаж · ${esc(it.zk)} · ${esc(it.d)}</div>
     <button class="vbtn" aria-expanded="false"><i></i>${it.t === 'sec' ? 'Сделка проверена юристом' : 'Застройщик проверен'}<span class="vpop" role="tooltip"><b>Что мы проверили</b>${CHECKS[it.t === 'sec' ? 'sec' : 'dev'].slice(0, 4).map(c => `<span>${c[0]}</span>`).join('')}</span></button>
-    <div class="line">${it.st} · ${it.fin.toLowerCase()}</div>
+    <div class="line">${esc(it.st)} · ${esc(it.fin.toLowerCase())}</div>
     ${it.fin === 'Без отделки' ? `<a class="rx" href="#ba">+ наш ремонт под ключ — от ${fmtM(it.s * 20000)}</a>` : ''}
     <div class="tags">${[it.t === 'new' ? 'Новостройка' : 'Вторичка', it.t === 'new' ? 'Семейная ипотека' : 'Чистая сделка'].map(t => `<span>${t}</span>`).join('')}</div></div>
   <div class="rcol"><div class="price">${it.p.toLocaleString('ru-RU')} ₽</div><div class="ppm">${it.ppm.toLocaleString('ru-RU')} ₽ за м²</div>
@@ -165,15 +167,18 @@ liveCount();
 const dlg = $('#dlg');
 function openDlg(t, html) { $('#dlgT').textContent = t; $('#dlgB').innerHTML = html; if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
 $('#dlgX').addEventListener('click', () => dlg.close());
-dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-dlg-close]')) dlg.close(); });   // [data-dlg-close] вместо onclick (CSP)
 function cmpHTML() {
   const L = [...cmp].map(itemById).filter(Boolean), minP = Math.min(...L.map(i => i.ppm)), minPay = Math.min(...L.map(i => payOf(i)));
   const row = (h, f) => `<tr><th>${h}</th>${L.map(it => `<td>${f(it)}</td>`).join('')}</tr>`;
-  return `<table class="ctab"><tbody>${row('', it => `<img src="${PN.img(it.img)}" alt=""><b>${title(it)}</b><br><span style="color:var(--mut)">${it.zk} · ${it.d}</span>`)}
+  const sq = v => (v ? `${(+v).toLocaleString('ru-RU')} м²` : '—'), fl = it => (it.fl ? (it.fls ? `${it.fl} из ${it.fls}` : String(it.fl)) : '—');
+  // на телефоне подпись строки — над значениями, две квартиры на экран, остальные — прокруткой вбок (site.css, «Сравнение на телефоне»)
+  return `<div class="ctab-w"><table class="ctab" style="--n:${L.length}"><tbody>${row('', it => `<img src="${esc(PN.img(it.img))}" alt=""><b>${esc(title(it))}</b><br><span style="color:var(--mut)">${esc(it.zk)} · ${esc(it.d)}</span>`)}
     ${row('Цена', it => `<b>${it.p.toLocaleString('ru-RU')} ₽</b>`)}${row('За м²', it => `<span class="${it.ppm === minP ? 'best' : ''}">${it.ppm.toLocaleString('ru-RU')} ₽${it.ppm === minP ? ' · дешевле всех' : ''}</span>`)}
     ${row('Платёж в ипотеку', it => { const p = payOf(it); return `<span class="${p === minPay ? 'best' : ''}">от ${Math.round(p).toLocaleString('ru-RU')} ₽/мес</span><br><small style="color:var(--mut)">${rateOf(it)} %, взнос 20 %</small>`; })}
-    ${row('Сдача', it => it.st)}${row('Отделка', it => it.fin)}${row('Проверка', it => it.t === 'sec' ? 'Юрист: сделка чистая' : 'Застройщик проверен')}
-    ${row('', it => `<button class="rm" data-rm="${it.id}">Убрать из сравнения</button>`)}</tbody></table>`;
+    ${row('Площадь', it => sq(it.s))}${L.some(i => i.k) ? row('Кухня', it => sq(it.k)) : ''}${row('Этаж', fl)}${row('Район', it => esc(it.d || '—'))}
+    ${row('Сдача', it => esc(it.st || '—'))}${row('Отделка', it => esc(it.fin))}${row('Проверка', it => it.t === 'sec' ? 'Юрист: сделка чистая' : 'Застройщик проверен')}
+    ${row('', it => `<button class="rm" data-rm="${it.id}">Убрать из сравнения</button>`)}</tbody></table></div>`;
 }
 function showCmp() {
   if (!cmp.size) { toast('Добавьте квартиры к сравнению — кнопка на фото в карточке'); return; }
@@ -183,13 +188,15 @@ function showCmp() {
 $('#cmpBtn').addEventListener('click', showCmp);
 $('#favBtn').addEventListener('click', () => {
   if (!fav.size) { toast('Пока пусто — нажмите сердечко на карточке квартиры'); return; }
-  itemsEnsure(fav, () => openDlg(`Избранное · ${fav.size}`, `<div class="flist">${[...fav].map(itemById).filter(Boolean).map(it => `<div class="fi"><img src="${PN.img(it.img)}" alt=""><div><b>${it.p.toLocaleString('ru-RU')} ₽</b>${title(it)}<br><span style="color:var(--mut)">${it.zk} · ${it.d}</span></div></div>`).join('')}</div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><a class="btn red" href="#lead" onclick="dlg.close()" data-lead="viewing" data-title="Записаться на просмотр" data-want="Просмотр: квартиры из избранного — ${[...fav].map(itemById).filter(Boolean).map(it => it.zk + ', ' + (it.r ? it.r + '-комн.' : 'студия') + ' ' + it.s + ' м²').join('; ').replace(/"/g, '')}" data-ref="#fav">Записаться на просмотр</a><a class="btn white" href="tel:+79655002918">+7 965 500-29-18</a></div>`));
+  itemsEnsure(fav, () => openDlg(`Избранное · ${fav.size}`, `<div class="flist">${[...fav].map(itemById).filter(Boolean).map(it => `<div class="fi"><img src="${esc(PN.img(it.img))}" alt=""><div><b>${it.p.toLocaleString('ru-RU')} ₽</b>${esc(title(it))}<br><span style="color:var(--mut)">${esc(it.zk)} · ${esc(it.d)}</span></div></div>`).join('')}</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><a class="btn red" href="#lead" data-dlg-close data-lead="viewing" data-title="Записаться на просмотр" data-want="Просмотр: квартиры из избранного — ${esc([...fav].map(itemById).filter(Boolean).map(it => it.zk + ', ' + (it.r ? it.r + '-комн.' : 'студия') + ' ' + it.s + ' м²').join('; '))}" data-ref="#fav">Записаться на просмотр</a><a class="btn white" href="tel:+79655002918">+7 965 500-29-18</a></div>`));
 });
 counts(); render();
 // с подстраниц «Избранное» и «Сравнить» ведут сюда: ./?open=fav|cmp — открываем список и убираем параметр из адреса
 (() => { const op = new URLSearchParams(location.search).get('open'); if (op !== 'fav' && op !== 'cmp') return;
-  history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => $(op === 'cmp' ? '#cmpBtn' : '#favBtn').click(), 400); })();
+  history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => $(op === 'cmp' ? '#cmpBtn' : '#favBtn').click(), 400);
+  // в приложении окно — продолжение экрана «Избранное»: закрыли — вернулись туда (если пришли с этого сайта)
+  if (document.documentElement.classList.contains('pn-app') && document.referrer.startsWith(location.origin)) dlg.addEventListener('close', () => history.back(), {once: true}); })();
 function single(sel) { $$(sel).forEach(b => b.addEventListener('click', () => { $$(sel).forEach(x => x.setAttribute('aria-pressed', x === b)); })); }
 single('.form .ch button');
 
@@ -259,13 +266,13 @@ const WARM = +(PN.settings().warm_contour_from || 95000);                 // ₽
 const hFrom = h => h.n * WARM, hMonth = (h, y = 5) => Math.round(hFrom(h) * .7 / (y * 12));
 const flTxt = n => n === 1 ? '1 этаж' : n + ' этажа';
 $('#hx').innerHTML = HOUSES.map(h => `<article class="hc" data-h="${h.id}">
-  <button class="ph" type="button" data-open="${h.id}" aria-label="Подробнее: ${h.line} ${h.n}"><img src="${PN.img(h.ph[0], 'houses')}" alt="Дом «${h.line} ${h.n}»" loading="lazy"><span class="ln" style="--c:${h.c}"><i></i>${h.line}</span></button>
-  <div class="b"><h3>${h.line}<span>${h.n}</span></h3><div class="mt">«${h.motto}»</div>
-    <div class="sp"><span>${h.n} м²</span><span>${flTxt(h.fl)}</span><span>${h.rooms.replace(" + кабинет", "")} комн.${h.rooms.includes("кабинет") ? " + кабинет" : ""}</span><span>потолки ${h.ceil}</span></div>
+  <button class="ph" type="button" data-open="${h.id}" aria-label="Подробнее: ${esc(h.line)} ${esc(h.n)}"><img src="${esc(PN.img(h.ph[0], 'houses'))}" alt="Дом «${esc(h.line)} ${esc(h.n)}»" loading="lazy"><span class="ln" style="--c:${esc(h.c)}"><i></i>${esc(h.line)}</span></button>
+  <div class="b"><h3>${esc(h.line)}<span>${esc(h.n)}</span></h3><div class="mt">«${esc(h.motto)}»</div>
+    <div class="sp"><span>${h.n} м²</span><span>${flTxt(h.fl)}</span><span>${esc(h.rooms.replace(" + кабинет", ""))} комн.${h.rooms.includes("кабинет") ? " + кабинет" : ""}</span><span>потолки ${esc(h.ceil)}</span></div>
     <div class="pr">Тёплый контур — от <b>${fmtM(hFrom(h))}</b> · <span class="nw">в рассрочку от ${hMonth(h).toLocaleString('ru-RU')} ₽/мес</span></div>
     <div class="ac"><button class="btn dark" type="button" data-open="${h.id}">Планировки и фото</button><button class="btn ghost" type="button" data-calc="${h.id}">Рассчитать</button></div></div>
 </article>`).join('');
-$('#hproj').innerHTML = HOUSES.map(h => `<button type="button" aria-pressed="${h === hSel}" data-p="${h.id}">${h.line.split(' ')[0]} ${h.n}</button>`).join('');
+$('#hproj').innerHTML = HOUSES.map(h => `<button type="button" aria-pressed="${h === hSel}" data-p="${esc(h.id)}">${esc(h.line.split(' ')[0])} ${esc(h.n)}</button>`).join('');
 const byId = id => HOUSES.find(h => h.id === id);
 function pickHouse(h, scroll) {
   hSel = h; hName = `${h.line} ${h.n}`; $('#ha').value = h.n;
@@ -281,19 +288,19 @@ $$('#hfl button').forEach(b => b.addEventListener('click', () => {
 }));
 function houseView(h) {
   dlg.classList.add('wide'); setHash('house-' + h.id);
-  openDlg(`${h.line} ${h.n}`, `<div class="hdl"><div><div class="hmain"><img id="hvMain" src="${PN.img(h.ph[0], 'houses')}" alt="${h.line} ${h.n}"></div>
-      <div class="hth">${h.ph.map((p, i) => `<button type="button" data-p="${p}" aria-pressed="${i === 0}" aria-label="Фото ${i + 1}"><img src="${PN.img(p, 'houses')}" alt=""></button>`).join('')}</div></div>
-    <div><span class="ln" style="--c:${h.c}"><i></i>Линейка «${h.line}»</span><p class="mt2">«${h.motto}»</p>
-      <dl class="qvp"><div><dt>Площадь</dt><dd>${h.n} м²</dd></div><div><dt>Этажность</dt><dd>${flTxt(h.fl)}</dd></div><div><dt>Жилых комнат</dt><dd>${h.rooms}</dd></div><div><dt>Потолки</dt><dd>${h.ceil}</dd></div></dl>
-      <ul class="feats">${h.feats.map(f => `<li><svg><use href="#check"/></svg>${f}</li>`).join('')}</ul>
+  openDlg(`${h.line} ${h.n}`, `<div class="hdl"><div><div class="hmain"><img id="hvMain" src="${esc(PN.img(h.ph[0], 'houses'))}" alt="${esc(h.line)} ${esc(h.n)}"></div>
+      <div class="hth">${h.ph.map((p, i) => `<button type="button" data-p="${esc(p)}" aria-pressed="${i === 0}" aria-label="Фото ${i + 1}"><img src="${esc(PN.img(p, 'houses'))}" alt=""></button>`).join('')}</div></div>
+    <div><span class="ln" style="--c:${esc(h.c)}"><i></i>Линейка «${esc(h.line)}»</span><p class="mt2">«${esc(h.motto)}»</p>
+      <dl class="qvp"><div><dt>Площадь</dt><dd>${esc(h.n)} м²</dd></div><div><dt>Этажность</dt><dd>${flTxt(h.fl)}</dd></div><div><dt>Жилых комнат</dt><dd>${esc(h.rooms)}</dd></div><div><dt>Потолки</dt><dd>${esc(h.ceil)}</dd></div></dl>
+      <ul class="feats">${h.feats.map(f => `<li><svg><use href="#check"/></svg>${esc(f)}</li>`).join('')}</ul>
       <div class="qvm" style="margin-top:16px"><div><small>Тёплый контур от ${fmtM(hFrom(h))} · взнос 30 %</small><b>от ${hMonth(h).toLocaleString('ru-RU')} ₽/мес</b><small>рассрочка на 5 лет без процентов</small></div><button type="button" id="hvCalc">Рассчитать</button></div>
       <div class="qva"><a class="btn red" href="tel:+79655002918">Позвонить</a><button class="btn white" type="button" id="hvLead">Посетить демо-дом</button><button type="button" class="ib share" data-share aria-label="Поделиться ссылкой"><svg class="ico"><use href="#share"/></svg></button></div>
       <p class="hnote">Планировку и фасад настроим под вашу семью. Материал стен — на выбор.</p></div></div>
-    <p class="hidea">${h.idea}</p><div class="htext">${h.text.map(t => `<p>${t}</p>`).join('')}</div>
-    <div class="hpl"><h4>Планировка</h4>${h.plans.length > 1 ? `<div class="seg2" id="plTabs">${h.plans.map((p, i) => `<button type="button" aria-pressed="${i === 0}" data-i="${i}">${p[0]}</button>`).join('')}</div>` : `<span style="color:var(--mut)">${h.plans[0][0]}</span>`}</div>
-    <a class="plan" id="plLink" href="${PN.img(h.plans[0][1], 'houses')}" target="_blank" rel="noopener" title="Открыть в полном размере"><img id="plImg" src="${PN.img(h.plans[0][1], 'houses')}" alt="Планировка: ${h.plans[0][0]}"></a>`);
+    <p class="hidea">${esc(h.idea)}</p><div class="htext">${h.text.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+    <div class="hpl"><h4>Планировка</h4>${h.plans.length > 1 ? `<div class="seg2" id="plTabs">${h.plans.map((p, i) => `<button type="button" aria-pressed="${i === 0}" data-i="${i}">${esc(p[0])}</button>`).join('')}</div>` : `<span style="color:var(--mut)">${esc(h.plans[0][0])}</span>`}</div>
+    <a class="plan" id="plLink" href="${esc(PN.img(h.plans[0][1], 'houses', 1600))}" target="_blank" rel="noopener" title="Открыть в полном размере"><img id="plImg" src="${esc(PN.img(h.plans[0][1], 'houses'))}" alt="Планировка: ${esc(h.plans[0][0])}"></a>`);
   $$('#dlgB .hth button').forEach(b => b.addEventListener('click', () => { $('#hvMain').src = `${PN.img(b.dataset.p, 'houses')}`; $$('#dlgB .hth button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
-  $$('#plTabs button').forEach(b => b.addEventListener('click', () => { const p = h.plans[b.dataset.i]; $('#plImg').src = $('#plLink').href = `${PN.img(p[1], 'houses')}`; $('#plImg').alt = 'Планировка: ' + p[0]; $$('#plTabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+  $$('#plTabs button').forEach(b => b.addEventListener('click', () => { const p = h.plans[b.dataset.i]; $('#plImg').src = PN.img(p[1], 'houses'); $('#plLink').href = PN.img(p[1], 'houses', 1600); $('#plImg').alt = 'Планировка: ' + p[0]; $$('#plTabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
   $('#hvCalc').addEventListener('click', () => { dlg.close(); pickHouse(h, true); });
   $('#hvLead').addEventListener('click', () => booking('Экскурсия в демо-дом', `Проект «${h.line} ${h.n}» — смотрим вживую`, 'Демо-дом, Екатеринбург'));
 }
@@ -334,12 +341,14 @@ function ask(q) {
   const hit = FAQ.find(([re]) => re.test(q));
   setTimeout(() => { t.className = ''; t.innerHTML = hit ? hit[1] : 'Передам вопрос менеджеру — он свяжется с вами. Оставьте телефон в <a href="#lead" data-lead="quiz" data-title="Перезвоним" data-want="Вопрос из чата">форме</a> или позвоните: <a href="tel:+79655002918">+7 965 500-29-18</a>.'; log.scrollTop = log.scrollHeight; }, reduce ? 0 : 700);
 }
-$('#chatQ').innerHTML = QUICK.map(q => `<button type="button">${q}</button>`).join('');
+$('#chatQ').innerHTML = QUICK.map(q => `<button type="button">${esc(q)}</button>`).join('');
 $$('#chatQ button').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
 $('#chatForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#chatIn').value.trim(); if (v) { ask(v); $('#chatIn').value = ''; } });
-let greeted = false;
+let greeted = false, chatFrom = null;
 function openChat(o) {
+  if (o && $('#chat').hidden) chatFrom = document.activeElement;              // закрыли — фокус туда, откуда открыли (клавиатура, диктор)
   $('#chat').hidden = !o; $('#chatFab').hidden = o; $('#chatFab').setAttribute('aria-expanded', o);
+  if (!o) { const t = chatFrom && chatFrom.isConnected && chatFrom !== document.body && chatFrom.getClientRects().length ? chatFrom : $('#chatFab'); chatFrom = null; t && t.focus({ preventScroll: true }); }
   if (o && !greeted) { say('Здравствуйте! Я помощник Платформы и отвечаю круглосуточно. Спросите про квартиры, ипотеку, ремонт или дома.'); greeted = true; }
   if (o && matchMedia('(hover:hover)').matches) $('#chatIn').focus();
   const mob = innerWidth <= 800; document.documentElement.classList.toggle('chat-lock', o && mob); if (o && mob) fitChat();
@@ -383,11 +392,11 @@ $$('.arr button').forEach(b => b.addEventListener('click', () => { const rv = $(
 function quick(it) {
   setHash('obj-' + it.id);
   const r = rateOf(it), pay = Math.round(payOf(it)), tg = tagOf(it), ck = CHECKS[it.t === 'sec' ? 'sec' : 'dev'];
-  openDlg(title(it), `<div class="qvg"><div><div class="qvph"><img src="${PN.img(it.img)}" alt="${title(it)}">${tg ? `<span class="tag">${tg}</span>` : ''}</div>
+  openDlg(title(it), `<div class="qvg"><div><div class="qvph"><img src="${esc(PN.img(it.img))}" alt="${esc(title(it))}">${tg ? `<span class="tag">${tg}</span>` : ''}</div>
     <div class="qvc"><b><i></i>${it.t === 'sec' ? 'Что проверил юрист' : 'Что мы проверили у застройщика'}</b>${ck.map(c => `<span><svg><use href="#check"/></svg>${c[0]}</span>`).join('')}</div></div>
-    <div class="qvi"><div class="qic"><button type="button" class="ib share" data-share aria-label="Поделиться ссылкой"><svg class="ico"><use href="#share"/></svg></button><button class="ib fav" id="qvFav" aria-pressed="${fav.has(it.id)}" aria-label="В избранное"><svg class="ico"><use href="#heart"/></svg></button></div><div class="price">${it.p.toLocaleString('ru-RU')} ₽</div><div class="ppm">${it.ppm.toLocaleString('ru-RU')} ₽ за м² · ${it.zk}, ${it.d}</div>
-    <dl class="qvp"><div><dt>Площадь</dt><dd>${it.s.toLocaleString('ru-RU')} м²</dd></div><div><dt>Этаж</dt><dd>${it.fl} из ${it.fls}</dd></div>
-      <div><dt>Сдача</dt><dd>${it.due ? it.st.replace('Сдача — ', '') : it.t === 'sec' ? 'Готовое жильё' : 'Дом сдан'}</dd></div><div><dt>Отделка</dt><dd>${it.fin}</dd></div></dl>
+    <div class="qvi"><div class="qic"><button type="button" class="ib share" data-share aria-label="Поделиться ссылкой"><svg class="ico"><use href="#share"/></svg></button><button class="ib fav" id="qvFav" aria-pressed="${fav.has(it.id)}" aria-label="В избранное"><svg class="ico"><use href="#heart"/></svg></button></div><div class="price">${it.p.toLocaleString('ru-RU')} ₽</div><div class="ppm">${it.ppm.toLocaleString('ru-RU')} ₽ за м² · ${esc(it.zk)}, ${esc(it.d)}</div>
+    <dl class="qvp"><div><dt>Площадь</dt><dd>${it.s.toLocaleString('ru-RU')} м²</dd></div><div><dt>Этаж</dt><dd>${it.fls ? it.fl + ' из ' + it.fls : it.fl}</dd></div>
+      <div><dt>Сдача</dt><dd>${it.due ? esc(it.st.replace('Сдача — ', '')) : it.t === 'sec' ? 'Готовое жильё' : 'Дом сдан'}</dd></div><div><dt>Отделка</dt><dd>${esc(it.fin)}</dd></div></dl>
     <div class="qvm"><div><small>В ипотеку · ${it.t === 'new' ? 'семейная' : 'рыночная'} ${r} %, взнос 20 %</small><b>от ${pay.toLocaleString('ru-RU')} ₽/мес</b></div><button type="button" id="qvCalc">Рассчитать</button></div>
     ${it.fin === 'Без отделки' ? `<div class="qvx"><span class="k">Добавить наш ремонт · замер бесплатно</span><div class="seg2" id="qvR">${[['Без ремонта', 0], ['Базовый', 20000], ['Комфорт', 45000], ['Премиум', 80000]].map((x, i) => `<button type="button" aria-pressed="${i === 0}" data-r="${x[1]}">${x[0]}</button>`).join('')}</div><div class="tot"><span class="k" id="qvRk">Квартира</span><b id="qvT">${rub(it.p)}</b></div></div>` : ''}
     <div class="qva"><a class="btn red" href="tel:+79655002918">Позвонить</a><button class="btn white" type="button" id="qvLead">Записаться на просмотр</button></div></div></div>`);
@@ -405,7 +414,7 @@ document.addEventListener('input', e => { if (e.target.type === 'range') fillAll
 fillAll();
 
 // подсказки района и ЖК
-$('#adList').innerHTML = [...new Set(ALL.flatMap(it => [it.d, it.zk]))].map(v => `<option value="${v}">`).join('');
+$('#adList').innerHTML = [...new Set(ALL.flatMap(it => [it.d, it.zk]))].map(v => `<option value="${esc(v)}">`).join('');
 
 // карта на телефоне
 $('#mapBtn').addEventListener('click', e => { const on = $('.res').classList.toggle('showmap'); e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.lastChild.textContent = on ? 'Списком' : 'На карте'; });
@@ -452,7 +461,7 @@ function qMatch() {
     t = n ? `Подходит <b>${n} ${plural(n, 'квартира', 'квартиры', 'квартир')}</b> из проверенных. Пришлём их и новые, как только появятся.` : 'Сейчас таких нет — подберём под ваши условия и сообщим первыми.';
   } else if (qType === 'house') {
     const ok = HOUSES.filter(h => hFrom(h) <= mil);
-    t = ok.length ? `Укладываются: <b>${ok.map(h => h.line + ' ' + h.n).join(', ')}</b>. Остаток — равными платежами без процентов до 5 лет.` : 'Подберём площадь и материал под ваш бюджет — проекты настраиваются.';
+    t = ok.length ? `Укладываются: <b>${esc(ok.map(h => h.line + ' ' + h.n).join(', '))}</b>. Остаток — равными платежами без процентов до 5 лет.` : 'Подберём площадь и материал под ваш бюджет — проекты настраиваются.';
   } else if (qType === 'reno') {
     t = `Ориентир с материалами: <b>от ${fmtM(v * 20000)}</b> за базовую отделку до ${fmtM(v * 100000)} за премиум. Точную цену даст смета после замера.`;
   } else {
@@ -493,11 +502,11 @@ function booking(kind, subj, place) {
   let day = 0, slot = '';
   const slotsFor = d => ['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'].map((t, i) => [t, (d.getDate() * 7 + i * 3) % 5 === 0 || (d.getDay() === 0 && i > 5)]);
   const draw = () => {
-    $('#dlgB').innerHTML = `<div class="bk"><p style="margin:0;color:#4A4741">${subj}</p>
+    $('#dlgB').innerHTML = `<div class="bk"><p style="margin:0;color:#4A4741">${esc(subj)}</p>
       <div><h4>День</h4><div class="days" style="margin-top:10px">${days.map((d, i) => `<button type="button" data-d="${i}" aria-pressed="${i === day}"><small>${DOW[d.getDay()]}</small><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()].slice(0, 3)}</small></button>`).join('')}</div></div>
       <div><h4>Время</h4><div class="slots" style="margin-top:10px">${slotsFor(days[day]).map(([t, busy]) => `<button type="button" data-t="${t}" ${busy ? 'disabled aria-label="' + t + ' занято"' : ''} aria-pressed="${t === slot}">${t}</button>`).join('')}</div></div>
-      <div class="f" id="bkF"><label for="bkP">Телефон для подтверждения</label><input id="bkP" type="tel" autocomplete="tel" placeholder="+7 (___) ___-__-__" value="${$('#lp').value}"><span class="err">Введите номер полностью — 10 цифр после +7</span></div>
-      <label class="cns" id="bkCL"><input type="checkbox" id="bkC"> <span>Согласен на <a href="privacy/" target="_blank">обработку персональных данных</a></span></label>
+      <div class="f" id="bkF"><label for="bkP">Телефон для подтверждения</label><input id="bkP" type="tel" autocomplete="tel" placeholder="+7 (___) ___-__-__" value="${esc($('#lp').value)}"><span class="err">Введите номер полностью — 10 цифр после +7</span></div>
+      <label class="cns" id="bkCL"><input type="checkbox" id="bkC"> <span>Даю <a href="soglasie/" target="_blank">согласие на обработку персональных данных</a> и принимаю <a href="privacy/" target="_blank">политику</a></span></label>
       <button class="btn red" type="button" id="bkGo" ${slot ? '' : 'disabled style="opacity:.45"'}>${slot ? `Записаться на ${days[day].getDate()} ${MONTHS[days[day].getMonth()]}, ${slot}` : 'Выберите время'}</button></div>`;
     $$('#dlgB [data-d]').forEach(b => b.addEventListener('click', () => { day = +b.dataset.d; slot = ''; draw(); }));
     $$('#dlgB [data-t]').forEach(b => b.addEventListener('click', () => { slot = b.dataset.t; draw(); }));
@@ -514,8 +523,8 @@ function booking(kind, subj, place) {
       const url = URL.createObjectURL(new Blob([ics], {type: 'text/calendar'}));
       $('#dlgT').textContent = 'Записали';
       $('#dlgB').innerHTML = `<div class="bkok"><span class="big"><i></i></span><h4>${d.getDate()} ${MONTHS[d.getMonth()]}, ${slot}<i class="o"></i></h4>
-        <p>${kind}: ${subj}. Менеджер позвонит накануне и пришлёт адрес. Поменять время — по телефону <a href="tel:+79655002918" style="font-weight:700">+7 965 500-29-18</a>.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><a class="btn dark" href="${url}" download="platforma-${d.getDate()}-${MONTHS[d.getMonth()]}.ics">Добавить в календарь</a><button class="btn ghost" type="button" onclick="dlg.close()">Готово</button></div></div>`;
+        <p>${esc(kind)}: ${esc(subj)}. Менеджер позвонит накануне и пришлёт адрес. Поменять время — по телефону <a href="tel:+79655002918" style="font-weight:700">+7 965 500-29-18</a>.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><a class="btn dark" href="${url}" download="platforma-${d.getDate()}-${MONTHS[d.getMonth()]}.ics">Добавить в календарь</a><button class="btn ghost" type="button" data-dlg-close>Готово</button></div></div>`;
       }); }
     });
   };
@@ -529,7 +538,7 @@ function remember(id) { const seen = seenList(); const i = seen.indexOf(id); if 
 function drawSeen() {
   const seen = seenList(); if (!$('#seenL') || typeof head !== 'function') return;
   $('#seen').hidden = !seen.length;
-  $('#seenL').innerHTML = seen.map(itemById).filter(Boolean).map(it => `<button type="button" data-seen="${it.id}"><img src="${PN.img(it.img)}" alt=""><b>${(it.p / 1e6).toLocaleString('ru-RU', {maximumFractionDigits: 2})} млн ₽</b><span>${head(it)} · ${it.d}</span></button>`).join('');
+  $('#seenL').innerHTML = seen.map(itemById).filter(Boolean).map(it => `<button type="button" data-seen="${it.id}"><img src="${esc(PN.img(it.img))}" alt=""><b>${(it.p / 1e6).toLocaleString('ru-RU', {maximumFractionDigits: 2})} млн ₽</b><span>${esc(head(it))} · ${esc(it.d)}</span></button>`).join('');
   $$('[data-seen]').forEach(b => b.addEventListener('click', () => quick(itemById(b.dataset.seen))));
 }
 itemsEnsure(seenList(), drawSeen);
@@ -610,7 +619,7 @@ $$('.qf button').forEach(b => b.addEventListener('click', () => { b.setAttribute
 // поиск: выпадающие подсказки
 function ddOpen(dd, items, pick) {
   if (!items.length) { dd.hidden = true; return; }
-  dd.innerHTML = items.map((x, i) => `<button type="button" role="option" data-i="${i}">${x[0]}${x[1] ? `<small>${x[1]}</small>` : ''}</button>`).join('');
+  dd.innerHTML = items.map((x, i) => `<button type="button" role="option" data-i="${i}">${esc(x[0])}${x[1] ? `<small>${esc(x[1])}</small>` : ''}</button>`).join('');
   dd.hidden = false; $$('button', dd).forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); pick(items[b.dataset.i]); dd.hidden = true; }));
 }
 function ddKeys(inp, dd) {
@@ -641,8 +650,8 @@ let zi = 0, zt = [], zPause = false;
 function zShow(i) {
   zt.forEach(clearTimeout); zt = []; zi = (i + ZKS.length) % ZKS.length; const z = ZKS[zi];
   $('#cvName').textContent = z.z; $('#cvSub').textContent = `${z.d} · новостройка`;
-  $('#cvList').innerHTML = ZCHK.map(c => `<li><svg><use href="#check"/></svg>${c}</li>`).join('');
-  $('#cvDots').innerHTML = ZKS.map((_, k) => `<button type="button" aria-label="${ZKS[k].z}" aria-current="${k === zi}"></button>`).join('');
+  $('#cvList').innerHTML = ZCHK.map(c => `<li><svg><use href="#check"/></svg>${esc(c)}</li>`).join('');
+  $('#cvDots').innerHTML = ZKS.map((_, k) => `<button type="button" aria-label="${esc(ZKS[k].z)}" aria-current="${k === zi}"></button>`).join('');
   $$('#cvDots button').forEach((b, k) => b.addEventListener('click', () => zShow(k)));
   const st = $('#cvSt'), go = $('#cvGo'); st.textContent = 'Проверяем'; st.classList.remove('ok'); go.classList.remove('on');
   go.textContent = `${z.n} ${plural(z.n, 'квартира', 'квартиры', 'квартир')} в этом ЖК`;
@@ -696,7 +705,7 @@ function calcExtra() {
   const pm = p => PN.mort.pay(P, d, y, p, k).pay, over = pm(sel) * n - L;
   $('#cbL').style.width = L / (L + over) * 100 + '%'; $('#cbO').style.width = over / (L + over) * 100 + '%';
   $('#cbLv').textContent = fmtM(L); $('#cbOv').textContent = fmtM(over);
-  $('#cprog').innerHTML = PN.mort.cfg.progs.map((p, i) => `<button type="button" data-p="${i}" aria-pressed="${p === sel}"><small>${p.name} · ${String(PN.mort.terms(p, k).rate).replace('.', ',')} %</small><b>${Math.round(pm(p)).toLocaleString('ru-RU')} ₽</b></button>`).join('');
+  $('#cprog').innerHTML = PN.mort.cfg.progs.map((p, i) => `<button type="button" data-p="${i}" aria-pressed="${p === sel}"><small>${esc(p.name)} · ${String(PN.mort.terms(p, k).rate).replace('.', ',')} %</small><b>${Math.round(pm(p)).toLocaleString('ru-RU')} ₽</b></button>`).join('');
   $$('#cprog button').forEach(b => b.addEventListener('click', () => $(`#rates [data-p="${b.dataset.p}"]`).click()));
 }
 new MutationObserver(calcExtra).observe($('#loan'), {childList: true, characterData: true, subtree: true});
@@ -754,9 +763,9 @@ segLabels();
     if (!$('#hbCc').checked) { $('#hbCcL').classList.add('bad'); $('#hbCc').focus(); return; }
     PN.send({kind: 'callback', phone: inp.value}, () => {
     const h = ekb().getHours(), openNow = h >= 9 && h < 21; cb.classList.add('sent');
-    $('#hbCbNote').textContent = openNow ? `Звоним на ${inp.value} — держите телефон рядом` : `Позвоним на ${inp.value} завтра в 9:00`;
+    $('#hbCbNote').textContent = openNow ? `Перезвоним на ${inp.value} в течение 15 минут` : `Позвоним на ${inp.value} завтра в 9:00`;
     cb.querySelector('b').textContent = openNow ? 'Уже набираем' : 'Заявка принята';
-    toast(openNow ? 'Перезвоним в течение 30 секунд' : 'Перезвоним завтра в 9:00'); }); });
+    toast(openNow ? 'Перезвоним в течение 15 минут' : 'Перезвоним завтра в 9:00'); }); });
 })();
 
 // заявка: живое поле точек
@@ -805,6 +814,7 @@ segLabels();
   function upd() {
     const v = +n.textContent || 0;
     $('#goL').textContent = plural(v, 'квартира', 'квартиры', 'квартир');
+    btn.classList.toggle('g3-long', v >= 1000);   // 4+ цифры (настоящий фид): слово — под числом, иначе «квартир» обрезалось у края плитки
     $('#sStat').innerHTML = `<span class="lg">обновлено в ${hhmm} · </span>подходит <b>${v}</b> из ${PN.total()}<span class="lg"> проверенных</span>`;
     if (n.textContent !== last) { last = n.textContent;
       [n, btn, line].forEach(el => el.classList.remove('roll', 'sweep', 'scan')); void n.offsetWidth;
@@ -822,7 +832,7 @@ segLabels();
   const links = $$('a[data-sec]', tb);
   const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.dataset.sec === e.target.id)); }), {rootMargin: '-45% 0px -50% 0px'});
   links.forEach(a => { const t = document.getElementById(a.dataset.sec); if (t) spy.observe(t); });
-  $('[data-map]', tb).addEventListener('click', () => { if (innerWidth <= 800 && !$('.res').classList.contains('showmap')) $('#mapBtn').click(); });
+  $('[data-map]', tb)?.addEventListener('click', () => { if (innerWidth <= 800 && !$('.res').classList.contains('showmap')) $('#mapBtn').click(); });
   function openMn(o) { mn.hidden = !o; mb.setAttribute('aria-expanded', o); document.documentElement.classList.toggle('mn-lock', o);
     if (o) { const st = $('#hbStatus'); $('#mnSt').textContent = st ? st.textContent : 'на связи'; $('#mnX').focus(); } else mb.focus(); }
   mb.addEventListener('click', () => openMn(true)); $('#mnX').addEventListener('click', () => openMn(false));

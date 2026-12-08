@@ -7,7 +7,8 @@
         "photo": "photo/kv_living2.jpg",
         "rating": 5,
         "is_demo": 1,
-        "published": 1
+        "published": 1,
+        "allow_publish": 1
     },
     {
         "name": "Дмитрий",
@@ -17,7 +18,8 @@
         "photo": "photo/rem_bathroom.jpg",
         "rating": 5,
         "is_demo": 1,
-        "published": 1
+        "published": 1,
+        "allow_publish": 1
     },
     {
         "name": "Елена",
@@ -27,7 +29,8 @@
         "photo": "photo/houses/y140_1.jpg",
         "rating": 5,
         "is_demo": 1,
-        "published": 1
+        "published": 1,
+        "allow_publish": 1
     },
     {
         "name": "Игорь",
@@ -37,7 +40,8 @@
         "photo": "photo/kv_bedroom.jpg",
         "rating": 5,
         "is_demo": 1,
-        "published": 1
+        "published": 1,
+        "allow_publish": 1
     },
     {
         "name": "Ксения и Артём",
@@ -47,6 +51,7 @@
         "photo": "photo/kv_kitchen.jpg",
         "rating": 5,
         "is_demo": 1,
-        "published": 1
+        "published": 1,
+        "allow_publish": 1
     }
 ]

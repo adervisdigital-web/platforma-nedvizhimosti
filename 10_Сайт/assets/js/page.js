@@ -3,6 +3,13 @@
   const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
   const rub = n => Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ') + ' ₽';
   const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
+  // «Вы смотрели»: открытая квартира — первой в списке этого устройства (pn_seen, до 8; тот же список, что на главной сайта, —
+  // его показывают главная сайта и «Главная» приложения). Номер квартиры — data-pn-seen у этого скрипта (apartment.php).
+  const seenId = +((document.querySelector('script[data-pn-seen]') || {dataset: {}}).dataset.pnSeen || 0);
+  if (seenId > 0) try {
+    const seen = (JSON.parse(localStorage.getItem('pn_seen') || '[]') || []).map(Number).filter(i => i > 0 && i !== seenId);
+    localStorage.setItem('pn_seen', JSON.stringify([seenId, ...seen].slice(0, 8)));
+  } catch (e) { /* хранилище недоступно — без «Вы смотрели» */ }
 
   // ---- просмотр на весь экран
   const lb = document.createElement('div');
@@ -12,13 +19,19 @@
   document.body.append(lb);
   let set = [], at = 0, back = null;
   const show = () => {
-    const im = set[at]; $('img', lb).src = im.currentSrc || im.src; $('img', lb).alt = im.alt;
+    // на весь экран — самая крупная копия из srcset (в карточке браузер мог взять 960 px), иначе то, что показано
+    const im = set[at], big = (im.getAttribute('srcset') || '').split(',').map(s => s.trim().split(/\s+/)[0]).filter(Boolean).pop();
+    $('img', lb).src = big || im.currentSrc || im.src; $('img', lb).alt = im.alt;
     lb.classList.toggle('lb-pl', !!im.closest('[data-pane="pl"], .ob-planbig'));
     $('.lb-c', lb).textContent = set.length > 1 ? `${at + 1} / ${set.length}` : '';
     $$('.lb-n', lb).forEach(b => b.hidden = set.length < 2);
   };
-  const open = (list, i) => { set = list; at = i; back = document.activeElement; show(); lb.hidden = false; document.documentElement.classList.add('lb-on'); $('.lb-x', lb).focus(); };
-  const close = () => { lb.hidden = true; document.documentElement.classList.remove('lb-on'); back && back.focus(); };
+  // пока открыт просмотр, остальная страница inert: Tab и диктор не уходят под затемнение
+  let inertL = [];
+  const open = (list, i) => { set = list; at = i; back = document.activeElement; show(); lb.hidden = false; document.documentElement.classList.add('lb-on');
+    for (const c of document.body.children) if (c !== lb && !c.inert) { c.inert = true; inertL.push(c); }
+    $('.lb-x', lb).focus(); };
+  const close = () => { lb.hidden = true; document.documentElement.classList.remove('lb-on'); inertL.forEach(c => { c.inert = false; }); inertL = []; back && back.focus(); };
   const step = d => { at = (at + d + set.length) % set.length; show(); };
   lb.addEventListener('click', e => {
     if (e.target.closest('.lb-x') || e.target === lb) close();
@@ -31,6 +44,15 @@
   let sx = null;
   lb.addEventListener('touchstart', e => sx = e.touches[0].clientX, {passive: true});
   lb.addEventListener('touchend', e => { if (sx !== null) { const d = e.changedTouches[0].clientX - sx; if (Math.abs(d) > 40) step(d < 0 ? 1 : -1); } sx = null; });
+
+  // ---- ход строительства на странице ЖК (app/progress.php): фото отчёта — на весь экран, листаются внутри своего отчёта
+  $$('[data-prog]').forEach(r => {
+    const imgs = $$('[data-prog-img]', r);
+    r.addEventListener('click', e => {
+      const b = e.target.closest('button'), im = b && $('[data-prog-img]', b);
+      if (im) open(imgs, imgs.indexOf(im));
+    });
+  });
 
   // ---- галерея
   $$('[data-gal]').forEach(g => {
@@ -167,12 +189,12 @@
   if (m) {
     const init = () => {   // Leaflet подгружается только здесь — не задерживает галерею и калькуляторы
       if (!window.L) {
-        if (!document.getElementById('leafletJs')) { const sc = document.createElement('script'); sc.id = 'leafletJs'; sc.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; document.head.append(sc); }
+        if (!document.getElementById('leafletJs')) { const sc = document.createElement('script'); sc.id = 'leafletJs'; sc.src = 'assets/vendor/leaflet/leaflet.js'; document.head.append(sc); }
         return setTimeout(init, 200);
       }
       const ll = [+m.dataset.lat, +m.dataset.lng];
-      const map = L.map(m, {scrollWheelZoom: false, attributionControl: true, zoomControl: true}).setView(ll, 14);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '© OpenStreetMap'}).addTo(map);
+      const map = L.map(m, {scrollWheelZoom: false, attributionControl: true, zoomControl: true}).setView(ll, PN.mapZoom(ll[0], ll[1], 14));
+      PN.tiles(map);                                                           // плитки через наш сервер (data.js)
       L.marker(ll, {icon: L.divIcon({className: 'ob-pin', html: '<i></i>', iconSize: [28, 28], iconAnchor: [14, 14]}), title: m.dataset.title}).addTo(map);
     };
     'IntersectionObserver' in window ? new IntersectionObserver((es, ob) => { if (es[0].isIntersecting) { ob.disconnect(); init(); } }, {rootMargin: '300px'}).observe(m) : init();

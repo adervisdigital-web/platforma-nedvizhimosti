@@ -85,7 +85,7 @@
 
 @media (max-width:900px){
   .ct-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:14px}
-  .ct-filters>.ct-f:first-child,.ct-checks{grid-column:1/-1}
+  .ct-filters>label.ct-f:first-of-type,.ct-checks{grid-column:1/-1}   /* цена — первая метка; первыми бывают скрытые поля и шапка шторки приложения */
   .ct-bar-r{margin-left:0;width:100%}.ct-sort{flex:1}.ct-sort select{width:100%}
   .ct-pills{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 14px;padding:0 16px 2px;scrollbar-width:none}
   .ct-pills::-webkit-scrollbar{display:none}.ct-pills a{flex:none}
@@ -135,3 +135,47 @@
 .ct-pop{max-height:320px;overflow:auto}
 .ct-pop-more{margin:6px 2px 0;font-size:12px;color:var(--mut)}
 .ct-grid[aria-busy=true]{opacity:.55;transition:opacity .2s}
+/* страница ЖК: фильтр из ссылки (?r=2) — строка «Показаны: 2-комн.» и «Показать все» */
+.ct-zf{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:0 0 14px}.ct-zf p{margin:0;font-size:15px;color:var(--mut)}.ct-zf p b{color:var(--ink);font-weight:600}.ct-zf[hidden]{display:none}
+
+/* «Следить за новыми» — поиск с оповещениями (templates/ct_watch.php, catalog.js); нажата — тёмная, колокольчик залит */
+.ct-watch{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid rgba(14,14,15,.16);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.ct-watch svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.ct-watch:hover{border-color:var(--ink)}
+.ct-watch[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.ct-watch svg circle{fill:var(--red);stroke:none}
+.ct-watch[aria-pressed="true"] svg path{fill:currentColor}
+.ct-watch:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ct-watch:disabled{opacity:.6;cursor:wait}
+
+/* Цена снижена за 30 дней (ct_card.php, app/pricewatch.php): старая цена зачёркнута */
+.ct-price s{font-size:14px;color:var(--mut);text-decoration-thickness:1px}
+
+/* Подборка от менеджера (templates/podborka.php, app/selections.php): заголовок, записка менеджера, карточки с «Нравится» и записью */
+.pb-hd{max-width:900px;margin:8px 0 26px}
+.pb-rub{margin:0 0 12px;font-size:14px;color:var(--mut)}.pb-rub i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);vertical-align:2px;margin:0 4px}
+.pb-h1{margin:0;font-size:clamp(34px,4.2vw,64px);font-weight:400;line-height:1.04;letter-spacing:-.035em}
+.pb-pt{display:inline-block;width:.16em;height:.16em;border-radius:50%;background:var(--red);margin-left:.06em}
+.pb-note{margin:18px 0 0;padding:16px 18px;border-radius:18px;background:#fff;border-left:3px solid var(--red);font-size:17px;line-height:1.5;white-space:normal}
+.pb-how{margin:14px 0 0;color:var(--mut)}
+.pb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:18px}
+.pb-it{display:grid;grid-template-rows:1fr auto;gap:10px}
+.pb-acts{display:grid;grid-template-columns:auto 1fr;gap:8px}
+.pb-like{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border:1px solid rgba(14,14,15,.16);border-radius:999px;background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
+.pb-like svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+.pb-like[aria-pressed="true"]{border-color:var(--red-ui);color:var(--red-ui)}.pb-like[aria-pressed="true"] svg{fill:currentColor}
+.pb-like:focus-visible,.pb-view:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.pb-view{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:999px;background:var(--red-ui);color:#fff;font-weight:600;text-decoration:none;text-align:center}
+.pb-view:hover{background:#C4331D}
+.pb-gone{margin:20px 0 0;color:var(--mut)}
+.pb-mgr{margin:34px 0 10px;padding:20px 22px;border-radius:20px;background:#fff;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.pb-mgr p{margin:0}
+
+/* О районе (app/districts.php): описание из админки на странице района */
+.ct-about{margin-top:clamp(36px,4vw,56px);max-width:860px}
+.ct-about h2{font-size:clamp(24px,2vw,32px);font-weight:600;margin:0 0 14px;letter-spacing:-.01em}
+.ct-about-t{font-size:17px;line-height:1.6;color:#2B2925}
+.ct-about-t p{margin:0 0 14px}
+.ct-about-t h3{font-size:19px;font-weight:600;margin:22px 0 8px}
+.ct-about-t ul{margin:0 0 14px;padding-left:22px}
+.ct-about-t li{margin:4px 0}
